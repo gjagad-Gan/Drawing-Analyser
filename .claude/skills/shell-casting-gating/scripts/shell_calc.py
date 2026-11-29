@@ -18,7 +18,10 @@ A_cast = F.any(axis=2).sum() * fp * fp * 1e-6
 n = lay["cavities"]; nr = len(lay["risers"]); rD = lay["riser"]["D"] / 1000
 A_ris = nr * math.pi * (rD / 2) ** 2
 xspan = 2 * lay["run_end"] / 1000; yspan = 2 * (max(lay["rows_y"]) + 25) / 1000
-A_run = len(lay["rows_y"]) * xspan * lay["branch"]["root_d"] / 1000 * 0.8 + yspan * lay["cross"]["root_d"] / 1000 * 0.8 + 0.05 * 0.05
+def _w(kind, dflt):
+    tab = lay[kind].get("sections_by_n")
+    return max(v["w"] for v in tab.values()) if tab else dflt * 0.8
+A_run = len(lay["rows_y"]) * xspan * _w("branch", lay["branch"]["root_d"]) / 1000 + yspan * _w("cross", lay["cross"]["root_d"]) / 1000 + 0.05 * 0.05
 H = (cfg.get("pouring", {}).get("cup_top_z", 100.0) - 5) / 1000; ztop = lay["casting_extent"]["zmax"] / 1000
 F_lift = 7000 * 9.81 * (n * A_cast * (H - 0.7 * ztop) + A_ris * max(H - lay["riser"]["z1"] / 1000, 0.0) * 0.6 + A_run * (H - 0.010))
 F_dyn = 1.5 * F_lift; A_plate = PX * PY

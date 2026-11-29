@@ -97,6 +97,46 @@ def boolop(kind, a, tools, fuzzy=0.01):
 def fuse(shapes):
     return shapes[0] if len(shapes) == 1 else boolop("fuse", shapes[0], shapes[1:])
 
+# ----------------------------------------------------------------------------- runners (rounded-rectangle, in the drag)
+# A round runner split at the parting gets a step/fin wherever the cope and drag shells shift, and fills as an open
+# half-channel first. Runners are therefore tall-narrow rounded rectangles lying wholly in the drag: top flat at the
+# parting (Z 0), bottom corners radiused (sharp sand corners erode). Sized by area = max(equivalent round area, Q/v_max).
+CORNER_FRAC = 1.0 - math.pi / 4.0           # area lost per radiused corner = CORNER_FRAC * r^2
+
+def runner_section(area_mm2, aspect=1.6, r=2.5, min_w=8.0):
+    """Width/height (mm) of a drag runner with the given area: height = aspect x width, 2 bottom corners of radius r.
+    Returns dict(w, h, r, area, perim) - perim is the wetted perimeter incl. the flat top (parting face)."""
+    w = math.sqrt((area_mm2 + 2 * CORNER_FRAC * r * r) / aspect); h = aspect * w
+    if w < min_w: w = min_w; h = max(min_w, (area_mm2 + 2 * CORNER_FRAC * r * r) / w)
+    rr = min(r, w / 2 - 0.5, h / 2 - 0.5)
+    A = w * h - 2 * CORNER_FRAC * rr * rr
+    perim = 2 * w + 2 * h - 4 * rr + math.pi * rr
+    return dict(w=w, h=h, r=rr, area=A, perim=perim)
+
+def runner_area(d_equiv, q_cm3_s=0.0, v_max=0.6):
+    """Design area (mm^2): at least the area of the equivalent round runner, and big enough that the velocity <= v_max (m/s)."""
+    return max(math.pi * d_equiv ** 2 / 4.0, q_cm3_s / v_max if q_cm3_s else 0.0)      # cm3/s / (m/s) = mm2
+
+def drag_runner(p0, p1, sec, z_top=0.0):
+    """Solid runner along the horizontal segment p0->p1 (x, y): rounded-rectangle section `sec` (from runner_section),
+    top face at z_top (parting), bottom at z_top - h."""
+    from OCP.GC import GC_MakeSegment, GC_MakeArcOfCircle
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire, BRepBuilderAPI_MakeFace
+    d = np.array([p1[0] - p0[0], p1[1] - p0[1], 0.0]); L = float(np.linalg.norm(d))
+    if L < 1e-6: return None
+    d /= L; u = np.array([-d[1], d[0], 0.0]); w, h, r = sec["w"], sec["h"], sec["r"]
+    def P(a, b):                              # a across (u), b vertical (z)
+        q = np.array([p0[0], p0[1], z_top]) + a * u + np.array([0, 0, b]); return gp_Pnt(*q)
+    k = r * (1 - math.sqrt(0.5))
+    pts = [P(-w / 2, 0), P(w / 2, 0), P(w / 2, -h + r), P(w / 2 - r, -h), P(-w / 2 + r, -h), P(-w / 2, -h + r)]
+    edges = [GC_MakeSegment(pts[0], pts[1]).Value(), GC_MakeSegment(pts[1], pts[2]).Value(),
+             GC_MakeArcOfCircle(pts[2], P(w / 2 - k, -h + k), pts[3]).Value(), GC_MakeSegment(pts[3], pts[4]).Value(),
+             GC_MakeArcOfCircle(pts[4], P(-w / 2 + k, -h + k), pts[5]).Value(), GC_MakeSegment(pts[5], pts[0]).Value()]
+    mw = BRepBuilderAPI_MakeWire()
+    for e in edges: mw.Add(BRepBuilderAPI_MakeEdge(e).Edge())
+    face = BRepBuilderAPI_MakeFace(mw.Wire()).Face()
+    return BRepPrimAPI_MakePrism(face, gp_Vec(*(d * L))).Shape()
+
 def capsule(x, y, z0, z1, r):
     """Vertical blind riser: cylinder with hemispherical bottom and dome top, Z from z0 to z1."""
     return boolop("fuse", cyl((x, y, z0 + r), (0, 0, 1), r, max(z1 - z0 - 2 * r, 0.01)),

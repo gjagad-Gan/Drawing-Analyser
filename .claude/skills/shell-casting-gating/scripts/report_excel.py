@@ -98,6 +98,18 @@ if sh:
               [[x["t"], round(x["cope_kg"], 1), round(x["sag_handling_mm"], 2), round(x["SF_handling"], 1), round(x["bow_edges_only_mm"], 1), round(x["SF_edges_only"], 1), round(x["local_roof_kPa"]), round(x["hold_down_kgf"])] for x in sh["rows"]])
     w.cell(8, 1, f"Lift on cope {sh['lift_kgf']:.0f} kgf static, {sh['lift_dyn_kgf']:.0f} kgf with impact. Ribs {sh['ribs']['rib_w']}×{sh['ribs']['rib_h']} @ {sh['ribs']['pitch']}: stiffness ×{sh['ribs']['I_gain']:.2f}.")
     if cp: w.cell(9, 1, f"Cope model: {cp['volume_L']:.2f} L ≈ {cp['sand_kg']:.1f} kg sand per shot; ribs X {cp['ribs_x']} / Y {cp['ribs_y']}")
+if lay.get("runner_segments"):
+    rows_ = [[o["dir"] + " filter outlet", round(o["w"], 1), round(o["h"], 1), round(o["area_mm2"] / 100, 2), round(o["q_cm3_s"]), round(o["v_m_s"], 2), "rise " + f"{o['rise_mm2']/100:.2f} cm²"] for o in lay["filter_outlets"]]
+    seen = set()
+    for g_ in lay["runner_segments"]:
+        key = (g_["kind"], round(g_["w"], 1), round(g_["h"], 1))
+        if key in seen: continue
+        seen.add(key); rows_.append([g_["kind"] + " runner (stepped)", round(g_["w"], 1), round(g_["h"], 1), round(g_["area"] / 100, 2), round(g_["q_cm3_s"]), round(g_["v_m_s"], 2), f"R{g_['r']:.1f} bottom corners"])
+    e = lay["branch"]["extension"]; rows_.append(["runner extension to the well", round(e["w"], 1), round(e["h"], 1), round(e["area"] / 100, 2), 0, 0, ""])
+    w = table("Runner sections", ["Section (drag, top flat at parting)", "Width mm", "Height mm", "Area cm²", "Flow cm³/s", "Velocity m/s", "Note"], rows_)
+    w.cell(len(rows_) + 3, 1, f"Choke {lay['choke_area_cm2']:.2f} cm²; filter outlets = {lay['outlet_area_vs_choke']:.2f} × choke; "
+                              f"max runner velocity {lay['max_runner_velocity_m_s']:.2f} m/s (limit {lay['runner_style']['v_max_m_s']} m/s). "
+                              "Rounded rectangles wholly in the drag: no cope/drag step inside a runner; add ≥1.5° draft at the toolroom.").font = Font(bold=True)
 table("Positions", ["Item", "X", "Y", "Rotated 180°"], [["casting", round(c[0], 2), round(c[1], 2), "yes" if c[2] else "no"] for c in lay["casts"]] +
       [["riser", round(x, 2), round(y, 2), ""] for x, y in lay["risers"]])
 p = C.out_path(cfg, "gating_calc.xlsx"); wb.save(p); print("written", p)

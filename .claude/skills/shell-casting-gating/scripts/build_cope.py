@@ -96,15 +96,18 @@ pos += [C.box(XL, XH, y - RW / 2, y + RW / 2, TH, TH + RH) for y in RIBS_Y if YL
 pos += [C.box(x - RW / 2, x + RW / 2, YL, YH, TH, TH + RH) for x in RIBS_X if XL < x < XH]
 pos += [C.placed(env_local, *c) for c in casts]
 pos += [C.capsule(x, y, lay["riser"]["z0"] - TH, RZ1 + TH, R + TH) for x, y in risers]
-bR = lay["branch"]["root_d"] / 2
-for yc in rows:
-    for s in (1, -1):
-        x0 = 33.0 if abs(yc) < 45 else 0.0
-        a_, b_ = sorted([s * x0, s * lay["run_end"]]); a_, b_ = max(a_, XL - 20), min(b_, XH + 20)
-        if b_ > a_ and YL - 30 < yc < YH + 30: pos.append(C.cyl((a_, yc, 0), (1, 0, 0), bR + TH, b_ - a_))
+# runners lie wholly in the drag (top flat at the parting, see layout_paired.py) -> no runner bosses on the cope.
+# Old layouts (round runners split at the parting) have no "sections_by_n" and still get the bosses.
+if not lay["branch"].get("sections_by_n"):
+    bR = lay["branch"]["root_d"] / 2
+    for yc in rows:
+        for s in (1, -1):
+            x0 = 33.0 if abs(yc) < 45 else 0.0
+            a_, b_ = sorted([s * x0, s * lay["run_end"]]); a_, b_ = max(a_, XL - 20), min(b_, XH + 20)
+            if b_ > a_ and YL - 30 < yc < YH + 30: pos.append(C.cyl((a_, yc, 0), (1, 0, 0), bR + TH, b_ - a_))
 if not a.bay:
     ymax = max(rows) + 25.0; cR = lay["cross"]["root_d"] / 2
-    pos += [C.cyl((0, -ymax, 0), (0, 1, 0), cR + TH, 2 * ymax), C.box(-25 - TH, 25 + TH, -25 - TH, 25 + TH, 0, 8 + TH),
+    pos += ([] if lay["cross"].get("sections_by_n") else [C.cyl((0, -ymax, 0), (0, 1, 0), cR + TH, 2 * ymax)]) + [C.box(-25 - TH, 25 + TH, -25 - TH, 25 + TH, 0, 8 + TH),
             C.cone((0, 0, 0), lay["choke_dia_mm"] / 2 + TH, lay["sprue_top_dia_mm"] / 2 + TH, 50.0)]
 env = C.boolop("common", C.fuse(pos), [C.box(XL, XH, YL, YH, 0, RZ1 + TH + 40)])
 log("envelope valid:", C.valid(env))

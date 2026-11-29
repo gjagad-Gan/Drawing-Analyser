@@ -57,7 +57,9 @@ def build_cell(cfg, dx):
     lo = np.array([min(cmin[0], shift - cmax[0]) - 20, cmin[1] - 20, min(cmin[2], z0) - 18])
     hi = np.array([max(cmax[0], shift - cmin[0]) + 20, 2 * YR - cmin[1] + 20, max(cmax[2], z1) + 18])
     shape = tuple(np.ceil((hi - lo) / dx).astype(int))
-    prims = [dict(type="cylx", b=[lo[0] + 4, hi[0] - 4, YR, 0, fd.get("runner_d", 14) / 2], mat=2)]
+    rs = C.runner_section(math.pi * fd.get("runner_d", 14) ** 2 / 4, cfg.get("layout", {}).get("runner_aspect", 1.6),
+                          cfg.get("layout", {}).get("runner_corner_r", 2.5))           # drag runner, top flat at the parting
+    prims = [dict(type="box", b=[lo[0] + 4, hi[0] - 4, YR - rs["w"] / 2, YR + rs["w"] / 2, -rs["h"], 0.0], mat=2)]
     for x in cd["risers"]:
         prims.append(dict(type="dome", b=[x, YR, z0, z1, R], mat=4))
     for n in cd["necks"]:

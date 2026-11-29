@@ -23,6 +23,15 @@ def tb(fig, k, n, t):
              ha="right", va="bottom", fontsize=7.5, bbox=dict(fc="white", ec=INK, lw=0.8))
 def place(p, xo, yo, rot): return (-p if rot else p) + [xo, yo]
 nsheets = 4 if os.path.exists(C.out_path(cfg, "cope_shell.stl")) else 3
+def rtxt(lay):
+    """runner description for titles: drag rounded rectangles (W x H) or legacy round runners"""
+    b, c = lay["branch"], lay["cross"]
+    if b.get("sections_by_n"):
+        bn = sorted(b["sections_by_n"].items(), key=lambda t: -int(t[0])); cn = sorted(c["sections_by_n"].items(), key=lambda t: -int(t[0]))
+        f = lambda v: f"{v['w']:.0f}×{v['h']:.0f}"
+        return (f"drag runners (rounded rect., W×H): branch {f(bn[0][1])}→{f(bn[-1][1])}, cross {f(cn[0][1])}→{f(cn[-1][1])}, "
+                f"max {lay['max_runner_velocity_m_s']:.2f} m/s, filter outlets {lay['outlet_area_vs_choke']:.1f}× choke")
+    return f"stepped runners Ø{b['root_d']:.0f}→Ø{b['min_d']:.0f}, cross Ø{c['root_d']:.0f}→Ø{c['tip_d']:.0f}"
 pdf = PdfPages(C.out_path(cfg, "gating_layout.pdf"))
 # ---------------- 1 plan ----------------
 fig, ax = plt.subplots(figsize=(16.5, 11.7))
@@ -30,15 +39,21 @@ ax.add_patch(Rectangle((-PX / 2, -PY / 2), PX, PY, fc="#f6f4ef", ec=INK, lw=1.4)
 ax.add_patch(Rectangle((-PX / 2 + M, -PY / 2 + M), PX - 2 * M, PY - 2 * M, fc="none", ec="#888", lw=0.6, ls="--"))
 ymax = max(lay["rows_y"]) + 25
 for s in (1, -1):
-    ax.add_patch(Rectangle((-lay["cross"]["root_d"] / 2, min(s * 33, s * ymax)), lay["cross"]["root_d"], ymax - 33, fc=RUN, alpha=.8, ec="none"))
+    if lay.get("runner_segments"):
+        for sg in [g for g in lay["runner_segments"] if g["kind"] == "cross" and np.sign(g["y1"]) == s]:
+            a, b = sorted([sg["y0"], sg["y1"]]); ax.add_patch(Rectangle((-sg["w"] / 2, a), sg["w"], b - a, fc=RUN, alpha=.8, ec="none"))
+    else:
+        ax.add_patch(Rectangle((-lay["cross"]["root_d"] / 2, min(s * 33, s * ymax)), lay["cross"]["root_d"], ymax - 33, fc=RUN, alpha=.8, ec="none"))
 for yc in lay["rows_y"]:
     for s in (1, -1):
         xs = sorted([abs(r[0]) for r in lay["risers"] if abs(r[1] - yc) < 0.1 and math.copysign(1, r[0]) == s]); x0 = 33.0 if abs(yc) < 45 else 0.0
         pts = [x0] + xs
         for i in range(len(xs)):
-            w = max(lay["branch"]["min_d"], lay["branch"]["root_d"] * math.sqrt((len(xs) - i) / len(xs)))
+            tab = lay["branch"].get("sections_by_n")
+            w = tab[str(len(xs) - i)]["w"] if tab else max(lay["branch"]["min_d"], lay["branch"]["root_d"] * math.sqrt((len(xs) - i) / len(xs)))
             a, b = sorted([s * pts[i], s * pts[i + 1]]); ax.add_patch(Rectangle((a, yc - w / 2), b - a, w, fc=RUN, alpha=.85, ec="none"))
-        a, b = sorted([s * xs[-1], s * lay["run_end"]]); ax.add_patch(Rectangle((a, yc - 5), b - a, 10, fc=RUN, alpha=.85, ec="none"))
+        we = lay["branch"].get("extension", {}).get("w", 10.0)
+        a, b = sorted([s * xs[-1], s * lay["run_end"]]); ax.add_patch(Rectangle((a, yc - we / 2), b - a, we, fc=RUN, alpha=.85, ec="none"))
 for i, (xo, yo, rot) in enumerate(lay["casts"]):
     for c in SIL: ax.add_patch(Polygon(place(c, xo, yo, rot), closed=True, fc=CAST, ec=INK, lw=0.4))
     sg = -1 if rot else 1
@@ -48,8 +63,8 @@ for i, (xo, yo, rot) in enumerate(lay["casts"]):
 for x, y in lay["risers"]: ax.add_patch(Circle((x, y), R, fc=RIS, ec=INK, lw=0.4, zorder=3))
 ax.add_patch(Rectangle((-25, -25), 50, 50, fc="#f0e2a8", ec=INK, hatch="xx", zorder=4)); ax.add_patch(Circle((0, 0), lay["choke_dia_mm"] / 2, fc="#555", zorder=5))
 ax.set_xlim(-PX / 2 - 40, PX / 2 + 40); ax.set_ylim(-PY / 2 - 40, PY / 2 + 30); ax.set_aspect("equal"); ax.axis("off")
-ax.set_title(f"PLAN ON PARTING (Z=0) — {lay['cavities']} cavities, {len(lay['risers'])} blind risers Ø{lay['riser']['D']:.0f} (Z {lay['riser']['z0']}…{lay['riser']['z1']}), "
-             f"stepped runners Ø{lay['branch']['root_d']:.0f}→Ø{lay['branch']['min_d']:.0f}, cross Ø{lay['cross']['root_d']:.0f}→Ø{lay['cross']['tip_d']:.0f}\n"
+ax.set_title(f"PLAN ON PARTING (Z=0) — {lay['cavities']} cavities, {len(lay['risers'])} blind risers Ø{lay['riser']['D']:.0f} (Z {lay['riser']['z0']}…{lay['riser']['z1']})\n"
+             + rtxt(lay) + "\n" +
              f"Poured {lay['poured_kg']:.1f} kg | castings {lay['castings_total_kg']:.1f} kg | yield {lay['yield_pct']:.1f} % | fill {lay['fill_time_s']} s, choke Ø{lay['choke_dia_mm']:.1f}, sprue top Ø{lay['sprue_top_dia_mm']:.1f}",
              fontsize=10, loc="left")
 tb(fig, 1, nsheets, "plan"); pdf.savefig(fig); plt.close(fig)

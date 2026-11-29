@@ -5,7 +5,7 @@ python3 temp_loss.py job.json            # uses <out>/layout.json
 Model (1-D heat balance, per riser): path = filter -> stepped cross runner (along Y) -> stepped branch (along X),
 passing through the bases of upstream risers (half their wall wetted). Wall flux into the shell
     q = (T - T_shell) / (1/h + sqrt(pi*tau)/b),  b = shell-sand effusivity, tau = time since the wall was wetted,
-drop per segment = q * pi*d*L / (rho*c*Q_seg). It is a comparison tool between layouts / measures, not a fill simulation.
+drop per segment = q * P*L / (rho*c*Q_seg), P = wetted perimeter of the drag-runner section (pi*d for old round runners). It is a comparison tool between layouts / measures, not a fill simulation.
 Writes <out>/temp_loss.json and temp_map.png.
 """
 import sys, json, math, numpy as np, matplotlib
@@ -16,6 +16,13 @@ RHO, CP = 7000.0, 800.0
 def build(lay):
     risers = [tuple(r) for r in lay["risers"]]; rows = sorted(set(round(r[1], 2) for r in risers))
     return risers, rows
+def _per(lay, kind, n, d_round):
+    """equivalent diameter (perimeter / pi) of the runner segment that still carries n risers' flow"""
+    tab = lay.get(kind, {}).get("sections_by_n")
+    if tab:
+        k = str(n) if str(n) in tab else max(tab, key=lambda t: int(t))
+        return tab[k]["perim"] / math.pi / 1000
+    return d_round
 def path(lay, risers, rows, xr, yc, taper):
     segs = []; bR, bm = lay["branch"]["root_d"] / 1000, lay["branch"]["min_d"] / 1000
     cR, cT = lay["cross"]["root_d"] / 1000, lay["cross"]["tip_d"] / 1000
@@ -26,12 +33,12 @@ def path(lay, risers, rows, xr, yc, taper):
         for y in rr:
             if abs(y) > abs(yc) + 0.1: break
             n = sum(1 for r in risers if np.sign(r[1]) == s and abs(r[1]) >= abs(y) - 0.1)
-            dd = max(cT, cR * math.sqrt(n / nmax)) if taper else cR
+            dd = _per(lay, "cross", n if taper else nmax, max(cT, cR * math.sqrt(n / nmax)) if taper else cR)
             segs.append((dd, abs(y) / 1000 - prev, n)); prev = abs(y) / 1000
     s = np.sign(xr); bl = sorted([r for r in risers if abs(r[1] - yc) < 0.1 and np.sign(r[0]) == s], key=lambda r: abs(r[0]))
     prev = 0.033 if abs(yc) < 45 else 0.0
     for i, r in enumerate(bl):
-        n = len(bl) - i; dd = max(bm, bR * math.sqrt(n / len(bl))) if taper else bR
+        n = len(bl) - i; dd = _per(lay, "branch", n if taper else len(bl), max(bm, bR * math.sqrt(n / len(bl))) if taper else bR)
         segs.append((dd, max(abs(r[0]) / 1000 - prev - rd / 2, 0.0), n))
         if abs(r[0] - xr) < 0.1: break
         segs.append((rd, rd * 0.5, n)); prev = abs(r[0]) / 1000 + rd / 2

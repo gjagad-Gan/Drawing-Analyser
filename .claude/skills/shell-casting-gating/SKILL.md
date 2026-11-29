@@ -66,7 +66,9 @@ python3 scripts/layout_paired.py job.json
 Builds the paired-across-runner layout (castings below the runner unrotated, above it rotated 180° and shifted so their
 necks line up and share one riser), stepped cross/branch runners, cold-metal wells, sprue + horizontal CFF, choke for the
 design fill time, weights, yield, filter check, one-bay clearance check, `gating_only.step` and an instanced
-`layout_assembly.step`. Check: cavities, yield, clearances (runner-casting ≥ 5-6 mm, casting-casting ≥ 15 mm, rows ≥ 17 mm),
+`layout_assembly.step`. Runners are tall-narrow rounded rectangles wholly in the drag (top flat at the parting), each segment
+sized for ≤ `layout.v_max_m_s` (0.6 m/s); filter outlets ≥ the choke (see the 'Runner sections' sheet).
+Check: cavities, yield, max runner velocity, outlet/choke ratio, clearances (runner-casting ≥ 5-6 mm, casting-casting ≥ 15 mm, rows ≥ 17 mm),
 filter capacity/rate, warnings (no room for wells). If the feeding face must be the underside, rotate the part 180° about Z
 in `orientation` so it becomes +Y (that is how option C was handled).
 

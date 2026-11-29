@@ -30,3 +30,7 @@ From the first job (rocker lever, 60-72 cavities, 750 × 650 plate). Each item c
 14. **Big STEP files**: 60 cavities with exact B-spline casting surfaces → 230-350 MB. Use instanced XCAF assemblies for
     layouts; zip single-solid moulds.
 15. Look at every rendered sheet before sending - overlapping labels and missing bodies were caught only by looking.
+16. **Round runners split at the parting and undersized filter outlets** (shift-fork jobs): the passages after the filter
+    were smaller than the choke (18 × 10 outlet, Ø14 down-runner vs a Ø17.7-21.3 choke) - the real choke moved after
+    the filter, velocities reached 1.2-1.8 m/s and the fill was slower than designed. Use drag rounded-rectangle runners,
+    size every segment for ≤ 0.6 m/s and keep the filter outlets ≥ the choke; `layout_paired.py` now does both and warns.

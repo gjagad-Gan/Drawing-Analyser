@@ -32,8 +32,11 @@ Change them in the job config, not in the scripts.
 | Sand runner/riser ↔ casting | ≥ 5-6 mm (riser ↔ own arm = neck length) |
 | Casting ↔ casting along a row | ≥ 15 mm; between rows ≥ 17-19 mm |
 | Core prints | 5-6 mm beyond the hub; ≥ 5 mm sand to the neighbour's print |
-| Branch runners | round, split at the parting, stepped for constant velocity: Ø16 root → Ø10 at the last riser, Ø10 extension to the plate end |
-| Cross runner | Ø22 → Ø16 stepped |
+| Runner section | **rounded rectangle wholly in the drag**, top flat at the parting, height ≈ 1.6 × width, bottom corners R2.5, ≥1.5° draft (toolroom). Not round: a round runner split at the parting gets a step/fin wherever the cope and drag shells shift (turbulence, broken fins, eroded sand edge → inclusions/sand defects) and fills as an open half-channel first |
+| Runner velocity | after the filter ≤ 0.6 m/s (critical ~0.5 m/s for iron surface break-up); each segment area = max(equivalent round area, Q_segment / v_max) |
+| Filter outlets | every passage after the filter ≥ the choke area (aim 1.5-2 × in total); deepen the chamber below the filter rather than widen beyond the chamber |
+| Branch runners | stepped by the flow still to be delivered: equivalent Ø16 root → Ø10 at the last riser, 8 × 10 extension to the plate end |
+| Cross runner | equivalent Ø22 → Ø16, stepped, same drag rounded-rectangle section |
 | Cold-metal wells | Ø10 × 25 deep in the drag at every runner end (≥ 3-4 mm sand to the last riser) |
 | Gating ratio | strongly unpressurised after the choke (≈ 1 : 2.7 : 7 : 90 choke : cross : branches : necks) - gate velocities ~0.01 m/s |
 
