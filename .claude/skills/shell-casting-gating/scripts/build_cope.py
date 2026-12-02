@@ -86,7 +86,9 @@ if a.bay:
 else:
     XL, XH, YL, YH = -PX, PX, -PY, PY
 RIBS_Y = SH.get("ribs_y") or ([(a_ + b_) / 2 for a_, b_ in zip(rows[:-1], rows[1:])] + [-(PY - RIM - 25), PY - RIM - 25])
-RIBS_X = SH.get("ribs_x") or [x for x in np.arange(-PX + 100, PX - 99, SH.get("rib_pitch", 120.0)) if abs(x) > 45]
+# symmetric about the plate centre (sprue): ±p/2, ±3p/2 ... while clear of the rim (old default was lopsided)
+_p = SH.get("rib_pitch", 120.0)
+RIBS_X = SH.get("ribs_x") or sorted(s * (_p / 2 + k * _p) for k in range(int(PX // _p) + 1) for s in (-1, 1) if _p / 2 + k * _p <= PX - RIM - 20)
 
 pos = [C.box(XL, XH, YL, YH, 0, TH)]
 if not a.bay:
