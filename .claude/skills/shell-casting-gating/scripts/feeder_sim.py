@@ -63,9 +63,12 @@ def build_cell(cfg, dx):
     for x in cd["risers"]:
         prims.append(dict(type="dome", b=[x, YR, z0, z1, R], mat=4))
     for n in cd["necks"]:
-        prims.append(dict(type="box", b=[n["x"] - n["w"] / 2, n["x"] + n["w"] / 2, n["face_y"] - 1, YR, -n["t"] / 2, n["t"] / 2], mat=3))
+        # neck Z band: default straddles the parting (-t/2..t/2); "z0" sets its bottom (e.g. an overlap/lap gate on the top edge),
+        # "overlap" extends it over the casting's top face by that many mm (easy knock-off at the casting edge)
+        nz0 = n.get("z0", -n["t"] / 2); nz1 = nz0 + n["t"]; ov = n.get("overlap", 0.0)
+        prims.append(dict(type="box", b=[n["x"] - n["w"] / 2, n["x"] + n["w"] / 2, n["face_y"] - 1 - ov, YR, nz0, nz1], mat=3))
         xb = shift - n["x"]
-        prims.append(dict(type="box", b=[xb - n["w"] / 2, xb + n["w"] / 2, YR, 2 * YR - n["face_y"] + 1, -n["t"] / 2, n["t"] / 2], mat=3))
+        prims.append(dict(type="box", b=[xb - n["w"] / 2, xb + n["w"] / 2, YR, 2 * YR - n["face_y"] + 1 + ov, nz0, nz1], mat=3))
     lab = np.zeros(shape, np.int8)
     for p in prims:
         lab[prim_mask(p, lo, shape, dx) & (lab == 0)] = p["mat"]

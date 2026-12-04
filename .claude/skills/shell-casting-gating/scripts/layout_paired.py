@@ -135,7 +135,9 @@ def gating(r_choke):
     P["runners"] = run + wells; P["n_wells"] = len(wells); P["warn"] = warn
     P["segs"] = segs; P["outlets"] = outs; P["cross_by_n"] = cross_by_n; P["branch_by_n"] = branch_by_n; P["sec_ext"] = sec_ext; P["H_CH"] = H_CH
     P["risers"] = [C.capsule(x, y, RZ0, RZ1, R) for x, y in risers]
-    P["necks"] = [C.box(x - n["w"] / 2, x + n["w"] / 2, y0, y1, -n["t"] / 2, n["t"] / 2) for x, n, y0, y1 in necks]
+    def _nz(n): z0 = n.get("z0", -n["t"] / 2); return z0, z0 + n["t"]
+    def _ov(n, y0, y1): o = n.get("overlap", 0.0); return (y0 - o, y1) if y0 < y1 else (y0 + o, y1)   # extend over the casting top face (face end = y0)
+    P["necks"] = [C.box(x - n["w"] / 2, x + n["w"] / 2, *_ov(n, y0, y1), *_nz(n)) for x, n, y0, y1 in necks]
     return P, r_top
 
 def weights(P):

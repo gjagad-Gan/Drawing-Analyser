@@ -37,6 +37,7 @@ Change them in the job config, not in the scripts.
 | Filter outlets | every passage after the filter ≥ the choke area (aim 1.5-2 × in total); deepen the chamber below the filter rather than widen beyond the chamber |
 | Branch runners | stepped by the flow still to be delivered: equivalent Ø16 root → Ø10 at the last riser, 8 × 10 extension to the plate end |
 | Cross runner | equivalent Ø22 → Ø16, stepped, same drag rounded-rectangle section |
+| Neck shape | default: box straddling the parting. Overlap (lap) gate: `necks[].z0` = top of the casting, `t` = lap thickness (6-8), `overlap` = mm over the top face (6) → knock-off at the casting edge. Grey iron: a proven lap on the customer's tool beats the thermal criteria (graphite expansion) - calibrate on the running tool |
 | Cold-metal wells | Ø10 × 25 deep in the drag at every runner end (≥ 3-4 mm sand to the last riser) |
 | Gating ratio | strongly unpressurised after the choke (≈ 1 : 2.7 : 7 : 90 choke : cross : branches : necks) - gate velocities ~0.01 m/s |
 
