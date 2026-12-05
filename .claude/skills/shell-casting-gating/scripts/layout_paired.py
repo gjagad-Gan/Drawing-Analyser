@@ -34,6 +34,9 @@ B_ROOT, B_MIN = L.get("branch_root_d", 16.0), L.get("branch_min_d", 10.0)
 C_ROOT, C_TIP = L.get("cross_root_d", 22.0), L.get("cross_tip_d", 16.0)
 WELL = L.get("well", {"d": 10.0, "depth": 25.0})
 RA, RR, VMAX = L.get("runner_aspect", 1.6), L.get("runner_corner_r", 2.5), L.get("v_max_m_s", 0.6)
+RSIDE = L.get("runner_side", "drag")          # "drag" (top flat at the parting) or "cope" (bottom flat at the parting)
+FLAT = bool(fd["riser"].get("flat_bottom"))
+def RUN(p0, p1, sc): return C.drag_runner(p0, p1, sc, 0.0, RSIDE)
 def SEC(d_eq, q=0.0): return C.runner_section(C.runner_area(d_eq, q, VMAX), RA, RR)
 LIM_X, LIM_Y = PX / 2 - MARGIN, PY / 2 - MARGIN
 
@@ -93,9 +96,9 @@ def gating(r_choke):
     for d in dirs:
         ax_, s_, q = d; A = A_need[d]; w = min(W_MAX, max(14.0, A / H_CH)); Lr = max(12.0, A / w)
         if ax_ == "y":
-            run += [C.box(-w / 2, w / 2, s_ * (CH - 1), s_ * 45, Z_CH_BOT, Z_FILT_BOT), C.box(-w / 2, w / 2, s_ * (45 - Lr), s_ * 45, Z_FILT_BOT, 0)]
+            run += [C.box(-w / 2, w / 2, s_ * (CH - 1), s_ * 45, Z_CH_BOT, Z_FILT_BOT), C.box(-w / 2, w / 2, s_ * (45 - Lr), s_ * 45, Z_FILT_BOT, 2.0 if RSIDE == "cope" else 0)]
         else:
-            run += [C.box(s_ * (CH - 1), s_ * 45, -w / 2, w / 2, Z_CH_BOT, Z_FILT_BOT), C.box(s_ * (45 - Lr), s_ * 45, -w / 2, w / 2, Z_FILT_BOT, 0)]
+            run += [C.box(s_ * (CH - 1), s_ * 45, -w / 2, w / 2, Z_CH_BOT, Z_FILT_BOT), C.box(s_ * (45 - Lr), s_ * 45, -w / 2, w / 2, Z_FILT_BOT, 2.0 if RSIDE == "cope" else 0)]
         outs.append(dict(dir=f"{'+' if s_ > 0 else '-'}{ax_.upper()}", w=w, h=H_CH, area_mm2=w * H_CH, rise_mm2=w * Lr, q_cm3_s=q, v_m_s=q / min(w * H_CH, w * Lr)))
     # ---- cross runner along Y (per side), stepped by the flow still to be delivered
     cross_by_n = {}
@@ -106,7 +109,7 @@ def gating(r_choke):
             n_down = max(nmax - i, 1); dd = max(C_TIP, C_ROOT * math.sqrt(n_down / nmax)) if i < nmax else C_TIP
             nr = n_ris(lambda r: np.sign(r[1]) == s_ and abs(r[1]) >= pts_[i + 1] - 0.1) if i < nmax else 0
             sc = SEC(dd, qr * nr); cross_by_n[nr] = sc
-            run.append(C.drag_runner((0, s_ * pts_[i]), (0, s_ * pts_[i + 1]), sc))
+            run.append(RUN((0, s_ * pts_[i]), (0, s_ * pts_[i + 1]), sc))
             segs.append(dict(kind="cross", y0=s_ * pts_[i], y1=s_ * pts_[i + 1], q_cm3_s=qr * nr, v_m_s=qr * nr / sc["area"], **sc))
         wells.append(C.cyl((0, s_ * (ymax - 8), -32), (0, 0, 1), WELL["d"] / 2 + 3, 32))
     # ---- branch runners along X at every row line
@@ -119,9 +122,9 @@ def gating(r_choke):
             for i in range(len(xs)):
                 n = len(xs) - i; dd = max(B_MIN, B_ROOT * math.sqrt(n / len(xs)))
                 sc = SEC(dd, qr * n); branch_by_n[n] = sc
-                run.append(C.drag_runner((s_ * pts_[i], yc), (s_ * pts_[i + 1], yc), sc))
+                run.append(RUN((s_ * pts_[i], yc), (s_ * pts_[i + 1], yc), sc))
                 segs.append(dict(kind="branch", y=yc, x0=s_ * pts_[i], x1=s_ * pts_[i + 1], q_cm3_s=qr * n, v_m_s=qr * n / sc["area"], **sc))
-            run.append(C.drag_runner((s_ * xs[-1], yc), (s_ * RUN_END, yc), sec_ext))
+            run.append(RUN((s_ * xs[-1], yc), (s_ * RUN_END, yc), sec_ext))
             xw = RUN_END - WELL["d"] / 2
             gap = xw - WELL["d"] / 2 - (xs[-1] + math.sqrt(max(R ** 2 - (sec_ext["w"] / 2 + 2) ** 2, 0)))
             if gap >= 3.0:
@@ -134,7 +137,7 @@ def gating(r_choke):
     if A_out < math.pi * r_choke ** 2: warn.append(f"filter outlets {A_out:.0f} mm2 < choke {math.pi * r_choke ** 2:.0f} mm2")
     P["runners"] = run + wells; P["n_wells"] = len(wells); P["warn"] = warn
     P["segs"] = segs; P["outlets"] = outs; P["cross_by_n"] = cross_by_n; P["branch_by_n"] = branch_by_n; P["sec_ext"] = sec_ext; P["H_CH"] = H_CH
-    P["risers"] = [C.capsule(x, y, RZ0, RZ1, R) for x, y in risers]
+    P["risers"] = [C.riser_solid(x, y, RZ0, RZ1, R, FLAT) for x, y in risers]
     def _nz(n): z0 = n.get("z0", -n["t"] / 2); return z0, z0 + n["t"]
     def _ov(n, y0, y1): o = n.get("overlap", 0.0); return (y0 - o, y1) if y0 < y1 else (y0 + o, y1)   # extend over the casting top face (face end = y0)
     P["necks"] = [C.box(x - n["w"] / 2, x + n["w"] / 2, *_ov(n, y0, y1), *_nz(n)) for x, n, y0, y1 in necks]
@@ -168,7 +171,7 @@ bay_c = sorted([c for c in bay_c if c[0] > 0], key=lambda c: c[0])[:4]
 inst = {c: C.placed(S, *c) for c in bay_c}
 yc = rows[len(rows) // 2]
 clear = {}
-run_cyl = C.drag_runner((0, yc), (RUN_END, yc), P["branch_by_n"][max(P["branch_by_n"])])
+run_cyl = RUN((0, yc), (RUN_END, yc), P["branch_by_n"][max(P["branch_by_n"])])
 clear["runner_to_casting"] = min(BRepExtrema_DistShapeShape(run_cyl, s).Value() for s in inst.values())
 lo_b = [c for c in bay_c if not c[2]]; up_b = [c for c in bay_c if c[2]]
 if len(lo_b) > 1: clear["casting_to_casting_along_row"] = BRepExtrema_DistShapeShape(inst[lo_b[0]], inst[lo_b[1]]).Value()
@@ -178,7 +181,7 @@ if len(rows) > 1:
         o_ = min(other, key=lambda c: abs(c[0] - lo_b[0][0]))
         clear["casting_to_casting_between_rows"] = BRepExtrema_DistShapeShape(inst[lo_b[0]], C.placed(S, *o_)).Value()
 rr = [r for r in risers if abs(r[1] - yc) < 0.1 and r[0] > 0][:3]
-clear["riser_to_nearest_casting_(neck_gap)"] = min(BRepExtrema_DistShapeShape(C.capsule(x, y, RZ0, RZ1, R), s).Value() for x, y in rr for s in inst.values())
+clear["riser_to_nearest_casting_(neck_gap)"] = min(BRepExtrema_DistShapeShape(C.riser_solid(x, y, RZ0, RZ1, R, FLAT), s).Value() for x, y in rr for s in inst.values())
 print("clearances (mm):", {k: round(x, 1) for k, x in clear.items()})
 min_sand = L.get("min_sand_mm", 5.0)
 if clear["runner_to_casting"] < min_sand: print(f"WARNING: runner closer than {min_sand} mm to a casting")
@@ -187,10 +190,10 @@ res = dict(cavities=len(casts), rows=n_rows, pairs_per_row=2 * n_half, casting_k
            gating_breakdown_kg={k: x * rho_s / 1e6 for k, x in v.items()}, poured_kg=W, yield_pct=100 * Wc / W,
            fill_time_s=T_FILL, dietert_time_s=t_dietert, fill_rate_kg_s=W / T_FILL, H_eff_mm=He * 1000, choke_area_cm2=Ac,
            choke_dia_mm=2 * r_c, sprue_top_dia_mm=2 * r_top, Q_cm3_s=Q, rows_y=rows, casts=casts, risers=risers, run_end=RUN_END,
-           yr=YR, shift=SHIFT, riser=dict(D=2 * R, z0=RZ0, z1=RZ1), riser_vol_cm3=v["risers"] / len(risers) / 1000,
+           yr=YR, shift=SHIFT, riser=dict(D=2 * R, z0=RZ0, z1=RZ1, flat_bottom=FLAT), riser_vol_cm3=v["risers"] / len(risers) / 1000,
            branch=dict(root_d=B_ROOT, min_d=B_MIN, sections_by_n={str(k): v_ for k, v_ in P["branch_by_n"].items()}, extension=P["sec_ext"]),
            cross=dict(root_d=C_ROOT, tip_d=C_TIP, sections_by_n={str(k): v_ for k, v_ in P["cross_by_n"].items()}), wells=P["n_wells"],
-           runner_style=dict(shape="rounded rectangle in the drag, top flat at the parting", aspect_h_w=RA, corner_r=RR, v_max_m_s=VMAX),
+           runner_style=dict(shape=f"rounded rectangle wholly in the {RSIDE}, flat face on the parting", side=RSIDE, aspect_h_w=RA, corner_r=RR, v_max_m_s=VMAX),
            runner_segments=P["segs"], filter_outlets=P["outlets"], chamber_depth_mm=P["H_CH"],
            max_runner_velocity_m_s=max(sg["v_m_s"] for sg in P["segs"]), outlet_area_vs_choke=sum(o["area_mm2"] for o in P["outlets"]) / (Ac * 100),
            casting_extent=dict(xmin=float(CXMIN), xmax=float(CXMAX), ymin=float(CYMIN), ymax=float(CYMAX), zmin=float(CZMIN), zmax=float(CZMAX)),

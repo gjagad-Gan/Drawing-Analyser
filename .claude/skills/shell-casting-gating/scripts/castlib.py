@@ -117,16 +117,18 @@ def runner_area(d_equiv, q_cm3_s=0.0, v_max=0.6):
     """Design area (mm^2): at least the area of the equivalent round runner, and big enough that the velocity <= v_max (m/s)."""
     return max(math.pi * d_equiv ** 2 / 4.0, q_cm3_s / v_max if q_cm3_s else 0.0)      # cm3/s / (m/s) = mm2
 
-def drag_runner(p0, p1, sec, z_top=0.0):
-    """Solid runner along the horizontal segment p0->p1 (x, y): rounded-rectangle section `sec` (from runner_section),
-    top face at z_top (parting), bottom at z_top - h."""
+def drag_runner(p0, p1, sec, z_top=0.0, side="drag"):
+    """Solid runner along the horizontal segment p0->p1 (x, y): rounded-rectangle section `sec` (from runner_section).
+    side="drag": top face flat at z_top (parting), bottom at z_top - h.  side="cope": bottom face flat at the parting,
+    top at +h (radiused corners up). Either way the runner lies wholly in ONE half - no cope/drag step inside it."""
     from OCP.GC import GC_MakeSegment, GC_MakeArcOfCircle
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire, BRepBuilderAPI_MakeFace
     d = np.array([p1[0] - p0[0], p1[1] - p0[1], 0.0]); L = float(np.linalg.norm(d))
     if L < 1e-6: return None
     d /= L; u = np.array([-d[1], d[0], 0.0]); w, h, r = sec["w"], sec["h"], sec["r"]
-    def P(a, b):                              # a across (u), b vertical (z)
-        q = np.array([p0[0], p0[1], z_top]) + a * u + np.array([0, 0, b]); return gp_Pnt(*q)
+    sg = 1.0 if side == "drag" else -1.0
+    def P(a, b):                              # a across (u), b vertical (z, negative = away from the parting)
+        q = np.array([p0[0], p0[1], z_top]) + a * u + np.array([0, 0, sg * b]); return gp_Pnt(*q)
     k = r * (1 - math.sqrt(0.5))
     pts = [P(-w / 2, 0), P(w / 2, 0), P(w / 2, -h + r), P(w / 2 - r, -h), P(-w / 2 + r, -h), P(-w / 2, -h + r)]
     edges = [GC_MakeSegment(pts[0], pts[1]).Value(), GC_MakeSegment(pts[1], pts[2]).Value(),
@@ -136,6 +138,12 @@ def drag_runner(p0, p1, sec, z_top=0.0):
     for e in edges: mw.Add(BRepBuilderAPI_MakeEdge(e).Edge())
     face = BRepBuilderAPI_MakeFace(mw.Wire()).Face()
     return BRepPrimAPI_MakePrism(face, gp_Vec(*(d * L))).Shape()
+
+def riser_solid(x, y, z0, z1, r, flat_bottom=False):
+    """Blind riser: capsule, or (flat_bottom) a cylinder standing on z0 with a dome top - e.g. a cope riser sitting on the
+    parting / on a cope runner so no riser metal hangs below the gate."""
+    if not flat_bottom: return capsule(x, y, z0, z1, r)
+    return boolop("fuse", cyl((x, y, z0), (0, 0, 1), r, max(z1 - z0 - r, 0.01)), [BRepPrimAPI_MakeSphere(gp_Pnt(x, y, z1 - r), r).Shape()])
 
 def capsule(x, y, z0, z1, r):
     """Vertical blind riser: cylinder with hemispherical bottom and dome top, Z from z0 to z1."""

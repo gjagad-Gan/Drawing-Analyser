@@ -97,7 +97,11 @@ if not a.bay:
 pos += [C.box(XL, XH, y - RW / 2, y + RW / 2, TH, TH + RH) for y in RIBS_Y if YL < y < YH]
 pos += [C.box(x - RW / 2, x + RW / 2, YL, YH, TH, TH + RH) for x in RIBS_X if XL < x < XH]
 pos += [C.placed(env_local, *c) for c in casts]
-pos += [C.capsule(x, y, lay["riser"]["z0"] - TH, RZ1 + TH, R + TH) for x, y in risers]
+pos += [C.riser_solid(x, y, max(lay["riser"]["z0"], 0.0), RZ1 + TH, R + TH, lay["riser"].get("flat_bottom", False)) for x, y in risers]
+if lay.get("runner_style", {}).get("side") == "cope":        # runner wholly in the cope -> conformal box over every segment
+    for g in lay["runner_segments"]:
+        if g["kind"] == "cross": a, b = sorted([g["y0"], g["y1"]]); pos.append(C.box(-g["w"] / 2 - TH, g["w"] / 2 + TH, a, b, 0, g["h"] + TH))
+        else: a, b = sorted([g["x0"], g["x1"]]); pos.append(C.box(a, b, g["y"] - g["w"] / 2 - TH, g["y"] + g["w"] / 2 + TH, 0, g["h"] + TH))
 # runners lie wholly in the drag (top flat at the parting, see layout_paired.py) -> no runner bosses on the cope.
 # Old layouts (round runners split at the parting) have no "sections_by_n" and still get the bosses.
 if not lay["branch"].get("sections_by_n"):

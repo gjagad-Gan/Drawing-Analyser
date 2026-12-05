@@ -45,7 +45,7 @@ def prim_mask(p, lo, shape, dx):
     if t == "cylx":
         return (gx >= min(b[0], b[1])) & (gx <= max(b[0], b[1])) & ((gy - b[2]) ** 2 + (gz - b[3]) ** 2 <= b[4] ** 2)
     if t == "dome":
-        zc = np.clip(gz, b[2] + b[4], b[3] - b[4])
+        zc = np.clip(gz, b[2] + (0.0 if len(b) > 5 and b[5] else b[4]), b[3] - b[4])     # b[5] = flat bottom
         return (gx - b[0]) ** 2 + (gy - b[1]) ** 2 + (gz - zc) ** 2 <= b[4] ** 2
     raise ValueError(t)
 
@@ -59,9 +59,10 @@ def build_cell(cfg, dx):
     shape = tuple(np.ceil((hi - lo) / dx).astype(int))
     rs = C.runner_section(math.pi * fd.get("runner_d", 14) ** 2 / 4, cfg.get("layout", {}).get("runner_aspect", 1.6),
                           cfg.get("layout", {}).get("runner_corner_r", 2.5))           # drag runner, top flat at the parting
-    prims = [dict(type="box", b=[lo[0] + 4, hi[0] - 4, YR - rs["w"] / 2, YR + rs["w"] / 2, -rs["h"], 0.0], mat=2)]
+    rz = (0.0, rs["h"]) if cfg.get("layout", {}).get("runner_side", "drag") == "cope" else (-rs["h"], 0.0)
+    prims = [dict(type="box", b=[lo[0] + 4, hi[0] - 4, YR - rs["w"] / 2, YR + rs["w"] / 2, *rz], mat=2)]
     for x in cd["risers"]:
-        prims.append(dict(type="dome", b=[x, YR, z0, z1, R], mat=4))
+        prims.append(dict(type="dome", b=[x, YR, z0, z1, R, bool(fd["riser"].get("flat_bottom"))], mat=4))
     for n in cd["necks"]:
         # neck Z band: default straddles the parting (-t/2..t/2); "z0" sets its bottom (e.g. an overlap/lap gate on the top edge),
         # "overlap" extends it over the casting's top face by that many mm (easy knock-off at the casting edge)
