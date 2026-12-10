@@ -16,7 +16,7 @@ Writes <out>/layout.json, gating_only.step and layout_assembly.step (instanced: 
 import sys, json, math, argparse
 import numpy as np
 import castlib as C
-from feeder_sim import cell_design
+from feeder_sim import cell_design, aux_yc
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 
 ap = argparse.ArgumentParser(); ap.add_argument("job"); ap.add_argument("--no-step", action="store_true"); a = ap.parse_args()
@@ -30,6 +30,8 @@ CXMIN, CYMIN, CZMIN = pts.min(0) - fp / 2; CXMAX, CYMAX, CZMAX = pts.max(0) + fp
 cd = cell_design(cfg); YR, SHIFT, R = cd["YR"], cd["shift"], cd["R"]
 RZ0, RZ1 = fd["riser"]["z0"], fd["riser"]["z1"]
 CAST_GAP, ROW_GAP, X_START = L.get("cast_gap", 15.0), L.get("row_gap", 19.0), L.get("x_start", 55.0)
+X_SIDE = L.get("x_start_side", X_START)      # rows clear of the filter (|y| > 45) may start closer to the cross runner
+AUX = fd.get("aux_risers", [])
 B_ROOT, B_MIN = L.get("branch_root_d", 16.0), L.get("branch_min_d", 10.0)
 C_ROOT, C_TIP = L.get("cross_root_d", 22.0), L.get("cross_tip_d", 16.0)
 WELL = L.get("well", {"d": 10.0, "depth": 25.0})
@@ -45,25 +47,33 @@ pitch_x = (CXMAX - CXMIN) + CAST_GAP
 dr_span = (YR - CYMIN) * 2; pitch_y = dr_span + ROW_GAP
 n_rows = L.get("rows") or max(1, int((2 * LIM_Y - dr_span) // pitch_y) + 1)
 rows = [(j - (n_rows - 1) / 2) * pitch_y for j in range(n_rows)]
-right0 = X_START - min(CXMIN, SHIFT - CXMAX); left0 = -X_START - max(CXMAX, SHIFT - CXMIN)
 def ext_right(xo): return max(xo + CXMAX, xo + SHIFT - CXMIN, max(xo + r for r in [n["x"] for n in fd["necks"]] + [SHIFT - n["x"] for n in fd["necks"]]) + R)
 def ext_left(xo): return min(xo + CXMIN, xo + SHIFT - CXMAX, min(xo + r for r in [n["x"] for n in fd["necks"]] + [SHIFT - n["x"] for n in fd["necks"]]) - R)
-n_half = L.get("per_half")
-if not n_half:
-    n_half = 0
-    while ext_right(right0 + n_half * pitch_x) <= LIM_X and ext_left(left0 - n_half * pitch_x) >= -LIM_X: n_half += 1
-xs_lower = [right0 + k * pitch_x for k in range(n_half)] + [left0 - k * pitch_x for k in range(n_half)]
-casts, risers, necks = [], [], []
+def row_xs(yc):
+    xs0 = X_START if abs(yc) <= 45 else X_SIDE
+    right0 = xs0 - min(CXMIN, SHIFT - CXMAX); left0 = -xs0 - max(CXMAX, SHIFT - CXMIN)
+    nh = L.get("per_half")
+    if not nh:
+        nh = 0
+        while ext_right(right0 + nh * pitch_x) <= LIM_X and ext_left(left0 - nh * pitch_x) >= -LIM_X: nh += 1
+    return [right0 + k * pitch_x for k in range(nh)] + [left0 - k * pitch_x for k in range(nh)]
+casts, risers, necks, aux = [], [], [], []
+xs_all = []
 for yc in rows:
+    xs_lower = row_xs(yc); xs_all += xs_lower
     for xo in xs_lower:
+        for b in AUX:                              # (riser x, riser y, boss-face y, runner y, spec) for A and the mirrored B casting
+            aux.append((xo + b["x"], yc - YR + aux_yc(b), yc - YR + b["face_y"] - 1, yc, b))
+            aux.append((xo + SHIFT - b["x"], yc + YR - aux_yc(b), yc + YR - b["face_y"] + 1, yc, b))
         casts += [(xo, yc - YR, False), (xo + SHIFT, yc + YR, True)]
         for xr in cd["risers"]: risers.append((xo + xr, yc))
         for n in fd["necks"]:
             necks.append((xo + n["x"], n, yc - YR + n["face_y"] - 1, yc))
             necks.append((xo + SHIFT - n["x"], n, yc + YR - n["face_y"] + 1, yc))
 y_ext = max(rows) + YR - CYMIN
-x_ext = max(ext_right(x) for x in xs_lower if x > 0)
-print(f"cavities {len(casts)} ({n_rows} rows x {2*n_half} pairs), risers {len(risers)}, X extent ±{x_ext:.1f} (limit {LIM_X}), Y extent ±{y_ext:.1f} (limit {LIM_Y})")
+x_ext = max(ext_right(x) for x in xs_all if x > 0)
+n_half = max(len(row_xs(y)) for y in rows) // 2
+print(f"cavities {len(casts)} ({n_rows} rows, pairs per row {[len(row_xs(y)) for y in rows]}), risers {len(risers)}, X extent ±{x_ext:.1f} (limit {LIM_X}), Y extent ±{y_ext:.1f} (limit {LIM_Y})")
 if y_ext > LIM_Y + 0.5 or x_ext > LIM_X + 0.5: print("WARNING: layout exceeds the usable plate area")
 
 # ------------------------------------------------------------- gating solids
@@ -138,16 +148,21 @@ def gating(r_choke):
     P["runners"] = run + wells; P["n_wells"] = len(wells); P["warn"] = warn
     P["segs"] = segs; P["outlets"] = outs; P["cross_by_n"] = cross_by_n; P["branch_by_n"] = branch_by_n; P["sec_ext"] = sec_ext; P["H_CH"] = H_CH
     P["risers"] = [C.riser_solid(x, y, RZ0, RZ1, R, FLAT) for x, y in risers]
+    sa = SEC(AUX[0].get("stub_d", 10.0)) if AUX else None
+    P["aux"] = [C.riser_solid(x, y, b["z0"], b["z1"], b["D"] / 2, True) for x, y, yf, yr_, b in aux]
+    P["aux_necks"] = [C.box(x - b["w"] / 2, x + b["w"] / 2, yf, y, -b["t"] / 2, b["t"] / 2) for x, y, yf, yr_, b in aux]
+    P["runners"] = P.get("runners", []) + [RUN((x, y), (x, yr_), sa) for x, y, yf, yr_, b in aux]
     def _nz(n): z0 = n.get("z0", -n["t"] / 2); return z0, z0 + n["t"]
     def _ov(n, y0, y1): o = n.get("overlap", 0.0); return (y0 - o, y1) if y0 < y1 else (y0 + o, y1)   # extend over the casting top face (face end = y0)
     P["necks"] = [C.box(x - n["w"] / 2, x + n["w"] / 2, *_ov(n, y0, y1), *_nz(n)) for x, n, y0, y1 in necks]
     return P, r_top
 
 def weights(P):
-    runners = C.fuse(P["runners"]); ris = C.fuse(P["risers"])
+    runners = C.fuse(P["runners"]); ris = C.fuse(P["risers"] + P["aux"])
     v = dict(cup=C.vol(P["cup"]) * 0.35, sprue=C.vol(P["sprue"]), filter_area=C.vol(P["well"]) + C.vol(P["chamber"]) + FILT * FILT * 22 * 0.8,
              runners=C.vol(runners), risers=C.vol(C.fuse([ris, runners])) - C.vol(runners),
-             necks=sum(n["w"] * n["t"] * max(abs(y1 - y0) - R - 1, 0) for x, n, y0, y1 in necks))
+             necks=sum(n["w"] * n["t"] * max(abs(y1 - y0) - R - 1, 0) for x, n, y0, y1 in necks)
+                   + sum(b["w"] * b["t"] * (b.get("gap", 4.0) + 1) for *_, b in aux))
     return v, runners, ris
 
 T_FILL = PO.get("fill_time_s", 11.0); CD = PO.get("discharge_coeff", 0.75); T_SEC = PO.get("governing_section_mm", 8.0); K = PO.get("fluidity_K", 1.0)
@@ -186,11 +201,12 @@ print("clearances (mm):", {k: round(x, 1) for k, x in clear.items()})
 min_sand = L.get("min_sand_mm", 5.0)
 if clear["runner_to_casting"] < min_sand: print(f"WARNING: runner closer than {min_sand} mm to a casting")
 
-res = dict(cavities=len(casts), rows=n_rows, pairs_per_row=2 * n_half, casting_kg=V_CAST * rho_s / 1e6, castings_total_kg=Wc,
+res = dict(cavities=len(casts), rows=n_rows, pairs_per_row=2 * n_half, pairs_by_row=[len(row_xs(y)) for y in rows], casting_kg=V_CAST * rho_s / 1e6, castings_total_kg=Wc,
            gating_breakdown_kg={k: x * rho_s / 1e6 for k, x in v.items()}, poured_kg=W, yield_pct=100 * Wc / W,
            fill_time_s=T_FILL, dietert_time_s=t_dietert, fill_rate_kg_s=W / T_FILL, H_eff_mm=He * 1000, choke_area_cm2=Ac,
            choke_dia_mm=2 * r_c, sprue_top_dia_mm=2 * r_top, Q_cm3_s=Q, rows_y=rows, casts=casts, risers=risers, run_end=RUN_END,
-           yr=YR, shift=SHIFT, riser=dict(D=2 * R, z0=RZ0, z1=RZ1, flat_bottom=FLAT), riser_vol_cm3=v["risers"] / len(risers) / 1000,
+           yr=YR, shift=SHIFT, riser=dict(D=2 * R, z0=RZ0, z1=RZ1, flat_bottom=FLAT), riser_vol_cm3=C.vol(C.riser_solid(0, 0, RZ0, RZ1, R, FLAT)) / 1000,
+           aux_risers=[dict(x=x, y=y, face_y=yf, runner_y=yr_, D=b["D"], z0=b["z0"], z1=b["z1"], w=b["w"], t=b["t"], stub=SEC(b.get("stub_d", 10.0))) for x, y, yf, yr_, b in aux],
            branch=dict(root_d=B_ROOT, min_d=B_MIN, sections_by_n={str(k): v_ for k, v_ in P["branch_by_n"].items()}, extension=P["sec_ext"]),
            cross=dict(root_d=C_ROOT, tip_d=C_TIP, sections_by_n={str(k): v_ for k, v_ in P["cross_by_n"].items()}), wells=P["n_wells"],
            runner_style=dict(shape=f"rounded rectangle wholly in the {RSIDE}, flat face on the parting", side=RSIDE, aspect_h_w=RA, corner_r=RR, v_max_m_s=VMAX),
@@ -203,7 +219,7 @@ print(json.dumps({k: (round(x, 3) if isinstance(x, float) else x) for k, x in re
 if not res["filter"]["ok"]: print("WARNING: poured weight or fill rate exceeds the filter rating - use a bigger filter")
 
 if not a.no_step:
-    gat = C.fuse([P["cup"], P["sprue"], P["well"], P["chamber"], runners, ris] + P["necks"])
+    gat = C.fuse([P["cup"], P["sprue"], P["well"], P["chamber"], runners, ris] + P["necks"] + P["aux_necks"])
     C.write_step(gat, C.out_path(cfg, "gating_only.step"))
     from OCP.STEPCAFControl import STEPCAFControl_Writer
     from OCP.TDocStd import TDocStd_Document

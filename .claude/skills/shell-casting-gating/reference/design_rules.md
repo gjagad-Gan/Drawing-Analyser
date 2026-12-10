@@ -59,3 +59,11 @@ Measures in order of effect: faster fill (design time), pour hotter at start, ta
 | Pattern / cure | 230-260 °C, ±10 °C across the plate (multi-zone heating, TC at centre + corners); cure ~60-120 s for 12 mm; strip on a flat carrier, cool flat |
 | Sand per cope shot | ~16 kg for 750 × 650 (check machine shot capacity) |
 | Draft | runners/risers/wells/sprue are modelled straight - add ≥ 1.5° at the toolroom; casting draft comes from the customer model |
+
+## Auxiliary (boss) risers and plate packing
+| Item | Rule |
+|---|---|
+| Isolated boss the main necks cannot reach (e.g. a rocker-arm pad end) | `feeding.aux_risers`: small flat-bottom riser between casting and runner, neck onto the boss face, filled by a drag stub from the runner. Sized like any riser (riser time ≥ 1.3 × neck); check in feeder_sim (it models them) |
+| Rows clear of the filter | `layout.x_start_side` lets rows with abs(y) > 45 start close to the cross runner (≈ 15 mm), often adding a pair per side |
+| Sand between cavities | ≥ ¾ × the cavity depth beside it; ≥ 25 mm for heavy blocks (≥ 1 kg, deep faces). Small arm ends with fins ≤ 15 mm deep can go to ~12 mm |
+| Runner/riser to casting | Keep ≥ 5 mm: a riser 3 mm from a hub top overheats it and creates a new hot spot between the necks (3717 job) |

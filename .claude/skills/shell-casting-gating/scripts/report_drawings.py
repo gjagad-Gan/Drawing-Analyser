@@ -61,9 +61,14 @@ for i, (xo, yo, rot) in enumerate(lay["casts"]):
         xc = xo + (n["x"] if not rot else -n["x"]); y0 = yo + sg * n["face_y"]; y1 = yo + sg * (YR - R + 1)
         ax.add_patch(Rectangle((xc - n["w"] / 2, min(y0, y1)), n["w"], abs(y1 - y0), fc=GATE, ec=INK, lw=0.3))
 for x, y in lay["risers"]: ax.add_patch(Circle((x, y), R, fc=RIS, ec=INK, lw=0.4, zorder=3))
+for b in lay.get("aux_risers", []):               # boss risers: stub from the runner, neck onto the boss face
+    sw = b["stub"]["w"]; ax.add_patch(Rectangle((b["x"] - sw / 2, min(b["y"], b["runner_y"])), sw, abs(b["runner_y"] - b["y"]), fc=RUN, alpha=.85, ec="none"))
+    ax.add_patch(Rectangle((b["x"] - b["w"] / 2, min(b["y"], b["face_y"])), b["w"], abs(b["y"] - b["face_y"]), fc=GATE, ec=INK, lw=0.3))
+    ax.add_patch(Circle((b["x"], b["y"]), b["D"] / 2, fc=RIS, ec=INK, lw=0.4, zorder=3))
 ax.add_patch(Rectangle((-25, -25), 50, 50, fc="#f0e2a8", ec=INK, hatch="xx", zorder=4)); ax.add_patch(Circle((0, 0), lay["choke_dia_mm"] / 2, fc="#555", zorder=5))
 ax.set_xlim(-PX / 2 - 40, PX / 2 + 40); ax.set_ylim(-PY / 2 - 40, PY / 2 + 30); ax.set_aspect("equal"); ax.axis("off")
-ax.set_title(f"PLAN ON PARTING (Z=0) — {lay['cavities']} cavities, {len(lay['risers'])} blind risers Ø{lay['riser']['D']:.0f} (Z {lay['riser']['z0']}…{lay['riser']['z1']})\n"
+AUXT = (f" + {len(lay['aux_risers'])} boss risers Ø{lay['aux_risers'][0]['D']:.0f}" if lay.get("aux_risers") else "")
+ax.set_title(f"PLAN ON PARTING (Z=0) — {lay['cavities']} cavities, {len(lay['risers'])} blind risers Ø{lay['riser']['D']:.0f} (Z {lay['riser']['z0']}…{lay['riser']['z1']}){AUXT}\n"
              + rtxt(lay) + "\n" +
              f"Poured {lay['poured_kg']:.1f} kg | castings {lay['castings_total_kg']:.1f} kg | yield {lay['yield_pct']:.1f} % | fill {lay['fill_time_s']} s, choke Ø{lay['choke_dia_mm']:.1f}, sprue top Ø{lay['sprue_top_dia_mm']:.1f}",
              fontsize=10, loc="left")

@@ -54,7 +54,7 @@ if fs:
         row(f"s{int(c['T_gate'])}", f"SIM in-mould {c['T_cast']:.0f}, runner {c['T_gate']:.0f}: unfed | neck/arm | riser/neck",
             f"{c['unfed_mm3']:.0f} | {c['neck_vs_arm']:.2f} | {c['riser_vs_neck']:.2f}", "", "criteria: 0 | ≥1.10 | ≥1.30", True, fmt="@")
 section("3. WEIGHTS & YIELD (from 3D layout)")
-row("n", "Cavities", lay["cavities"], "", f"{lay['rows']} rows × {lay['pairs_per_row']} pairs", True, fmt="0")
+row("n", "Cavities", lay["cavities"], "", (f"{lay['rows']} rows × {lay['pairs_per_row']} pairs" if len(set(lay.get('pairs_by_row', [0]))) == 1 else "pairs per row " + " / ".join(map(str, lay['pairs_by_row']))), True, fmt="0")
 row("Wcast", "Castings per mould", f("{n}*{Wc}"), "kg")
 for k, lab_ in (("runners", "Runners + wells"), ("risers", "Risers"), ("necks", "Necks"), ("sprue", "Sprue"), ("cup", "Cup residual"), ("filter_area", "Filter well / chamber / filter metal")):
     row("w_" + k, lab_, round(g[k], 3), "kg", "solid-model volume", True)

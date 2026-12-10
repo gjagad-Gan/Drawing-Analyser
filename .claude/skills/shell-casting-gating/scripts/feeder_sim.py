@@ -37,6 +37,10 @@ def cell_design(cfg):
         if not merged or abs(x - merged[-1]) > 1.0: merged.append(x)
     return dict(YR=YR, shift=shift, risers=merged, necks=necks, R=R)
 
+def aux_yc(b):
+    """centre (casting-local Y) of an auxiliary boss riser: boss face + neck gap + radius"""
+    return b["face_y"] + b.get("gap", 4.0) + b["D"] / 2
+
 def prim_mask(p, lo, shape, dx):
     X, Y, Z = [lo[a] + (np.arange(shape[a]) + 0.5) * dx for a in range(3)]
     gx, gy, gz = np.meshgrid(X, Y, Z, indexing="ij"); t = p["type"]; b = p["b"]
@@ -70,6 +74,15 @@ def build_cell(cfg, dx):
         prims.append(dict(type="box", b=[n["x"] - n["w"] / 2, n["x"] + n["w"] / 2, n["face_y"] - 1 - ov, YR, nz0, nz1], mat=3))
         xb = shift - n["x"]
         prims.append(dict(type="box", b=[xb - n["w"] / 2, xb + n["w"] / 2, YR, 2 * YR - n["face_y"] + 1 + ov, nz0, nz1], mat=3))
+    for b in fd.get("aux_risers", []):
+        # small flat-bottom riser over an isolated boss the main necks cannot reach, between casting and runner,
+        # neck down onto the boss face (+Y side), filled through a drag stub from the runner (casting B mirrored)
+        sa = C.runner_section(math.pi * b.get("stub_d", 10) ** 2 / 4, 1.6, 2.5); yc = aux_yc(b)
+        for X, Y in ((lambda x: x, lambda y: y), (lambda x: shift - x, lambda y: 2 * YR - y)):
+            x, w = X(b["x"]), b["w"] / 2
+            prims += [dict(type="dome", b=[x, Y(yc), b["z0"], b["z1"], b["D"] / 2, True], mat=4),
+                      dict(type="box", b=[x - w, x + w, Y(b["face_y"] - 1), Y(yc), -b["t"] / 2, b["t"] / 2], mat=3),
+                      dict(type="box", b=[x - sa["w"] / 2, x + sa["w"] / 2, Y(yc), YR, *rz], mat=2)]
     lab = np.zeros(shape, np.int8)
     for p in prims:
         lab[prim_mask(p, lo, shape, dx) & (lab == 0)] = p["mat"]
@@ -147,6 +160,7 @@ def margins(tc, lab):
         c = contact & (g == i)
         if not c.any(): continue
         close = B[c].max(); d = ndimage.distance_transform_edt(~c)
+        if close <= 0: continue                     # neck sliver cut off from the feeder by the casting itself (part of the casting)
         arm = (lab == 1) & (d > 6) & (d < 25)
         if arm.any(): out.append((float(close), float(f[arm].max())))
     fmax = float(f[feeder].max())
@@ -159,7 +173,7 @@ def run_case(cfg, P, t_cast, t_gate, lab_cache={}):
     lab, cid, lo, cd = lab_cache[key]
     tc, tend = simulate(lab, P, t_cast, t_gate)
     r = dict(T_cast=t_cast, T_gate=t_gate, unfed_mm3=unfed(tc, lab) * P["dx"] ** 3, **margins(tc, lab),
-             riser_vol_cm3=float((lab == 4).sum() * P["dx"] ** 3 / max(len(cd["risers"]), 1) / 1000))
+             riser_vol_cm3=float((lab == 4).sum() * P["dx"] ** 3 / max(len(cd["risers"]) + 2 * len(cfg["feeding"].get("aux_risers", [])), 1) / 1000))
     return r, (tc, lab, lo)
 
 def figure(cfg, tc, lab, lo, cd, path):
