@@ -40,7 +40,9 @@ import trimesh
 m = trimesh.load(C.out_path(cfg, "part_oriented.stl")); m.merge_vertices()
 xs = fo[0] + np.arange(F.shape[0]) * fp
 prof = []
-for x in np.arange(lo[0] + 1.5, hi[0] - 1.0, 1.5):
+# use the voxel extent, not the OCC bounding box (B-spline poles can inflate it far beyond the part)
+x_lo, x_hi = fo[0] + fp, fo[0] + (F.shape[0] - 2) * fp
+for x in np.arange(x_lo + 1.5, x_hi - 1.0, 1.5):
     s = C.thin(F, fo, fp, 0, x); ar = s.sum() * fp * fp
     per = (s ^ ndimage.binary_erosion(s)).sum() * fp
     prof.append((float(x), float(ar), float(ar / max(per, 1e-6)), float(D[int(round((x - fo[0]) / fp))].max())))
