@@ -29,7 +29,8 @@ def rtxt(lay):
     if b.get("sections_by_n"):
         bn = sorted(b["sections_by_n"].items(), key=lambda t: -int(t[0])); cn = sorted(c["sections_by_n"].items(), key=lambda t: -int(t[0]))
         f = lambda v: f"{v['w']:.0f}×{v['h']:.0f}"
-        return (f"drag runners (rounded rect., W×H): branch {f(bn[0][1])}→{f(bn[-1][1])}, cross {f(cn[0][1])}→{f(cn[-1][1])}, "
+        cr = f", cross {f(cn[0][1])}→{f(cn[-1][1])}" if cn else " (no cross runner)"
+        return (f"drag runners (rounded rect., W×H): branch {f(bn[0][1])}→{f(bn[-1][1])}{cr}, "
                 f"max {lay['max_runner_velocity_m_s']:.2f} m/s, filter outlets {lay['outlet_area_vs_choke']:.1f}× choke")
     return f"stepped runners Ø{b['root_d']:.0f}→Ø{b['min_d']:.0f}, cross Ø{c['root_d']:.0f}→Ø{c['tip_d']:.0f}"
 pdf = PdfPages(C.out_path(cfg, "gating_layout.pdf"))
