@@ -19,13 +19,16 @@ ap = argparse.ArgumentParser(); ap.add_argument("job"); ap.add_argument("--sim",
 cfg = C.load_config(a.job); lay = C.read_json(cfg, "layout.json"); PO = cfg.get("pouring", {}); CR = cfg.get("criteria", {})
 far_min = CR.get("far_cavity_min_C", 1320.0); near_max = CR.get("near_cavity_max_C", 1420.0); eff_max = CR.get("feed_eff_max", 0.11)
 loss = PO.get("cup_to_runner_loss", 30.0); TL = cfg["part"].get("T_liquidus", 1150.0); kc = CR.get("liquid_contraction_pct_per_100C", 1.6)
+import temp_loss as _tl
+_tl.RHO = cfg.get("simulation", {}).get("rho_m", _tl.RHO); _tl.CP = cfg.get("simulation", {}).get("cp_m", _tl.CP)
 Vc = C.vol(C.load_part(cfg)) / 1000; Vr = lay["riser_vol_cm3"]
 necks = cfg["feeding"]["necks"]; Vn = sum(n["w"] * n["t"] * cfg["feeding"].get("neck_gap", 5.0) for n in necks) / 1000
 rows = []
-for cup in range(1360, 1481, 5):
+c0, c1 = PO.get("cup_range", [1360, 1480])          # steel: e.g. [1500, 1640]
+for cup in range(int(c0), int(c1) + 1, 5):
     rs, T5 = temps(lay, 5.0, lay["Q_cm3_s"], cup - loss, 200.0); _, T2 = temps(lay, 2.0, lay["Q_cm3_s"], cup - loss, 200.0)
     near, far5, far2 = max(T5), min(T5), min(T2)
-    f = max(near - TL, 0) * kc / 100 / 100
+    f = max(near - TL, 0) * kc / 100 / 100 + CR.get("solidification_shrinkage_pct", 0.0) / 100   # iron ~0 (graphite expansion), steel ~4-5 %
     eff = (Vc * len(lay["casts"]) / len(lay["risers"]) + Vn + Vr) * f / Vr
     verdict = "TOO COLD" if far5 < far_min else ("TOO HOT" if (near > near_max or eff > eff_max) else "OK")
     rows.append(dict(cup=cup, near=round(near), far_5s=round(far5), far_2s=round(far2), liquid_contraction_pct=round(f * 100, 2), riser_eff_needed=round(eff, 3), verdict=verdict))

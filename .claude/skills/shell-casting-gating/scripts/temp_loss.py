@@ -12,7 +12,7 @@ import sys, json, math, numpy as np, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
 import castlib as C
 
-RHO, CP = 7000.0, 800.0
+RHO, CP = 7000.0, 800.0          # overridden from simulation.rho_m / cp_m in main
 def build(lay):
     risers = [tuple(r) for r in lay["risers"]]; rows = sorted(set(round(r[1], 2) for r in risers))
     return risers, rows
@@ -54,8 +54,9 @@ def temps(lay, tau, Q_cm3, T_in, T_sh=50.0, h=1500.0, b=1100.0, taper=True):
 
 if __name__ == "__main__":
     cfg = C.load_config(sys.argv[1]); lay = C.read_json(cfg, "layout.json"); PO = cfg.get("pouring", {})
+    RHO = cfg.get("simulation", {}).get("rho_m", RHO); CP = cfg.get("simulation", {}).get("cp_m", CP)
     T_cup = PO.get("T_cup_design", 1440.0); loss_cup = PO.get("cup_to_runner_loss", 30.0)
-    Qd = lay["Q_cm3_s"]; Qslow = lay["poured_kg"] * 1000 / 7.0 / lay["dietert_time_s"]
+    Qd = lay["Q_cm3_s"]; Qslow = lay["poured_kg"] * 1000 / cfg["part"].get("rho_liquid", 7.0) / lay["dietert_time_s"]
     cases = {"dietert_cold": ("Dietert fill time, no taper, cold shells, pour T_cup-20", dict(Q=Qslow, T_in=T_cup - 20 - loss_cup, T_sh=50.0, taper=False)),
              "fast_fill": ("+ fill at design time (bigger choke)", dict(Q=Qd, T_in=T_cup - 20 - loss_cup, T_sh=50.0, taper=False)),
              "taper": ("+ stepped runners", dict(Q=Qd, T_in=T_cup - 20 - loss_cup, T_sh=50.0, taper=True)),

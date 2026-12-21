@@ -23,7 +23,8 @@ def _w(kind, dflt):
     return max(v["w"] for v in tab.values()) if tab else dflt * 0.8
 A_run = len(lay["rows_y"]) * xspan * _w("branch", lay["branch"]["root_d"]) / 1000 + yspan * _w("cross", lay["cross"]["root_d"]) / 1000 + 0.05 * 0.05
 H = (cfg.get("pouring", {}).get("cup_top_z", 100.0) - 5) / 1000; ztop = lay["casting_extent"]["zmax"] / 1000
-F_lift = 7000 * 9.81 * (n * A_cast * (H - 0.7 * ztop) + A_ris * max(H - lay["riser"]["z1"] / 1000, 0.0) * 0.6 + A_run * (H - 0.010))
+RHO_L = cfg["part"].get("rho_liquid", 7.0) * 1000
+F_lift = RHO_L * 9.81 * (n * A_cast * (H - 0.7 * ztop) + A_ris * max(H - lay["riser"]["z1"] / 1000, 0.0) * 0.6 + A_run * (H - 0.010))
 F_dyn = 1.5 * F_lift; A_plate = PX * PY
 def T_I(bw, t, rw, rh):
     A1, y1 = bw * t, t / 2; A2, y2 = rw * rh, t + rh / 2; yb = (A1 * y1 + A2 * y2) / (A1 + A2)
@@ -33,7 +34,7 @@ for t_mm in (8, 10, 12, 14, 16):
     t = t_mm / 1000; W = rho_sh * A_plate * t * 1.25 * 9.81
     q = rho_sh * 9.81 * t; sag = 5 * q * PY ** 4 / (384 * E * t ** 3 / 12) * 1000; sig_h = 0.75 * rho_sh * 9.81 * PY ** 2 / t
     qu = F_dyn / A_plate; Dp = E * t ** 3 / (12 * (1 - nu ** 2)); w_up = 0.0050 * qu * PY ** 4 / Dp * 1000; sig_up = 6 * 0.053 * qu * PY ** 2 / t ** 2
-    p_loc = 7000 * 9.81 * (H - 0.7 * ztop) * 1.5; sig_loc = 0.5 * p_loc * (2 * abs(lay["casting_extent"]["ymin"]) / 1000) ** 2 / t ** 2
+    p_loc = RHO_L * 9.81 * (H - 0.7 * ztop) * 1.5; sig_loc = 0.5 * p_loc * (2 * abs(lay["casting_extent"]["ymin"]) / 1000) ** 2 / t ** 2
     rows.append(dict(t=t_mm, cope_kg=W / 9.81, sag_handling_mm=sag, SF_handling=MOR / sig_h, bow_edges_only_mm=w_up, SF_edges_only=MOR / sig_up,
                      local_roof_kPa=sig_loc / 1000, hold_down_kgf=(F_dyn - W) / 9.81))
 t0 = SH.get("thickness", 12.0); rw, rh, pitch = SH.get("rib_w", 8.0), SH.get("rib_h", 15.0), SH.get("rib_pitch", 120.0)

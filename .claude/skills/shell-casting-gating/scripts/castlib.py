@@ -193,10 +193,12 @@ def part_key(cfg):
     return h.hexdigest()[:10]
 
 # ----------------------------------------------------------------------------- voxels
-def fine_voxels(cfg, pitch=0.35):
+def fine_voxels(cfg, pitch=None):
     """Filled voxel model of the oriented casting (bool array, origin of voxel centres, pitch).
-    Cached in the output folder. Surface voxels make it ~5-7 % heavy; use calibrated_grid() for simulation."""
+    Cached in the output folder. Surface voxels make it ~5-7 % heavy; use calibrated_grid() for simulation.
+    Pitch: cfg["analysis"]["voxel_pitch"] (default 0.35; use ~0.6 for parts > 250 mm - trimesh voxelising needs a lot of RAM)."""
     import trimesh
+    pitch = pitch or cfg.get("analysis", {}).get("voxel_pitch", 0.35)
     cache = out_path(cfg, f"vox_{part_key(cfg)}_{pitch}.npz")
     if os.path.exists(cache):
         z = np.load(cache); return z["m"], z["o"], float(z["p"])
@@ -208,7 +210,7 @@ def fine_voxels(cfg, pitch=0.35):
         trimesh.repair.fill_holes(m)
     except Exception:
         pass
-    v = m.voxelized(pitch).fill()
+    v = m.voxelized(pitch, max_iter=24).fill()      # long flat faces (prismatic CAD) need more subdivision passes
     M = v.matrix.copy(); o = v.transform[:3, 3].copy()
     np.savez_compressed(cache, m=M, o=o, p=pitch)
     return M, o, pitch

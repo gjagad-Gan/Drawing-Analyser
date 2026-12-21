@@ -50,6 +50,7 @@ rows = [(j - (n_rows - 1) / 2) * pitch_y for j in range(n_rows)]
 def ext_right(xo): return max(xo + CXMAX, xo + SHIFT - CXMIN, max(xo + r for r in [n["x"] for n in fd["necks"]] + [SHIFT - n["x"] for n in fd["necks"]]) + R)
 def ext_left(xo): return min(xo + CXMIN, xo + SHIFT - CXMAX, min(xo + r for r in [n["x"] for n in fd["necks"]] + [SHIFT - n["x"] for n in fd["necks"]]) - R)
 def row_xs(yc):
+    if L.get("centre_pair"): return [0.0]     # one pair centred on the plate, filter on the runner between its risers
     xs0 = X_START if abs(yc) <= 45 else X_SIDE
     right0 = xs0 - min(CXMIN, SHIFT - CXMAX); left0 = -xs0 - max(CXMAX, SHIFT - CXMIN)
     nh = L.get("per_half")
@@ -71,8 +72,8 @@ for yc in rows:
             necks.append((xo + n["x"], n, yc - YR + n["face_y"] - 1, yc))
             necks.append((xo + SHIFT - n["x"], n, yc + YR - n["face_y"] + 1, yc))
 y_ext = max(rows) + YR - CYMIN
-x_ext = max(ext_right(x) for x in xs_all if x > 0)
-n_half = max(len(row_xs(y)) for y in rows) // 2
+x_ext = max(ext_right(x) for x in xs_all if x >= 0)
+n_half = max(len(row_xs(y)) for y in rows) / 2
 print(f"cavities {len(casts)} ({n_rows} rows, pairs per row {[len(row_xs(y)) for y in rows]}), risers {len(risers)}, X extent ±{x_ext:.1f} (limit {LIM_X}), Y extent ±{y_ext:.1f} (limit {LIM_Y})")
 if y_ext > LIM_Y + 0.5 or x_ext > LIM_X + 0.5: print("WARNING: layout exceeds the usable plate area")
 
@@ -182,7 +183,7 @@ for w_ in P["warn"]: print("WARNING:", w_)
 
 # ------------------------------------------------------------- clearance check on one bay
 bay_c = [c for c in casts if abs(c[1] - (rows[len(rows) // 2] - YR)) < 0.5 or abs(c[1] - (rows[len(rows) // 2] + YR)) < 0.5]
-bay_c = sorted([c for c in bay_c if c[0] > 0], key=lambda c: c[0])[:4]
+bay_c = sorted([c for c in bay_c if c[0] >= 0], key=lambda c: c[0])[:4]
 inst = {c: C.placed(S, *c) for c in bay_c}
 yc = rows[len(rows) // 2]
 clear = {}
@@ -201,7 +202,7 @@ print("clearances (mm):", {k: round(x, 1) for k, x in clear.items()})
 min_sand = L.get("min_sand_mm", 5.0)
 if clear["runner_to_casting"] < min_sand: print(f"WARNING: runner closer than {min_sand} mm to a casting")
 
-res = dict(cavities=len(casts), rows=n_rows, pairs_per_row=2 * n_half, pairs_by_row=[len(row_xs(y)) for y in rows], casting_kg=V_CAST * rho_s / 1e6, castings_total_kg=Wc,
+res = dict(cavities=len(casts), rows=n_rows, pairs_per_row=int(2 * n_half), pairs_by_row=[len(row_xs(y)) for y in rows], casting_kg=V_CAST * rho_s / 1e6, castings_total_kg=Wc,
            gating_breakdown_kg={k: x * rho_s / 1e6 for k, x in v.items()}, poured_kg=W, yield_pct=100 * Wc / W,
            fill_time_s=T_FILL, dietert_time_s=t_dietert, fill_rate_kg_s=W / T_FILL, H_eff_mm=He * 1000, choke_area_cm2=Ac,
            choke_dia_mm=2 * r_c, sprue_top_dia_mm=2 * r_top, Q_cm3_s=Q, rows_y=rows, casts=casts, risers=risers, run_end=RUN_END,

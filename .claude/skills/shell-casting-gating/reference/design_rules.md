@@ -67,3 +67,14 @@ Measures in order of effect: faster fill (design time), pour hotter at start, ta
 | Rows clear of the filter | `layout.x_start_side` lets rows with abs(y) > 45 start close to the cross runner (≈ 15 mm), often adding a pair per side |
 | Sand between cavities | ≥ ¾ × the cavity depth beside it; ≥ 25 mm for heavy blocks (≥ 1 kg, deep faces). Small arm ends with fins ≤ 15 mm deep can go to ~12 mm |
 | Runner/riser to casting | Keep ≥ 5 mm: a riser 3 mm from a hub top overheats it and creates a new hot spot between the necks (3717 job) |
+
+## Cast steel (e.g. ASTM A297 HH) in shell moulds
+| Item | Rule |
+|---|---|
+| Properties | `simulation`: T_liquidus ~1400, T_solidus ~1340, latent 260e3, rho_m 7300, cp_m 750, k_m 30, T_in_mould ~1530, cold_delta −50, `tmax` 3000 |
+| Volume, not only heat | No graphite expansion: `criteria.solidification_shrinkage_pct` 4–5 so pour_window checks feed efficiency on liquid + solidification shrinkage. A riser can pass the thermal sim and still be too small by volume |
+| Sleeves | `feeding.riser.sleeve: {"t": 10}` puts an insulating wall (k 0.15, rho 500, cp 1000; override with simulation.sleeve_*) round each riser; neck_gap must be ≥ sleeve wall + 2. Feed efficiency ~0.30 sleeved vs ~0.14 plain (`criteria.feed_eff_max`) |
+| Pouring | `pouring.cup_range` e.g. [1500, 1640]; zirconia foam filter (lower capacity than iron, ~18 kg per 50×50); high-Cr steel forms oxide films: keep the fill at the parting, no free fall into deep cavities |
+| Neck removal | Austenitic grades cannot be oxy-cut: abrasive-cut and grind |
+| Large parts | `analysis.voxel_pitch` 0.6 for parts > 250 mm; feeder sim at dx 2 for screening |
+| One pair per plate | `layout.centre_pair: true` centres a single pair with the filter on the runner between its risers |

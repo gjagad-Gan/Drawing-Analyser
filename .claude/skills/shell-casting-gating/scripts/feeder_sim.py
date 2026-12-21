@@ -86,6 +86,12 @@ def build_cell(cfg, dx):
     lab = np.zeros(shape, np.int8)
     for p in prims:
         lab[prim_mask(p, lo, shape, dx) & (lab == 0)] = p["mat"]
+    sv = fd["riser"].get("sleeve")
+    if sv:   # insulating sleeve: wall of thickness t around every riser (sides + top), sleeve material k/rho/cp in "simulation"
+        ris = lab == 4; d = ndimage.distance_transform_edt(~ris) * dx
+        Zc = lo[2] + (np.arange(shape[2]) + 0.5) * dx
+        ring = (~ris) & (d <= sv["t"]) & (lab == 0) & (Zc[None, None, :] >= z0 + sv.get("from_z0", 0.0))
+        lab[ring] = 5
     cid = np.zeros(shape, np.int8)
     X, Y, Z = [lo[a] + (np.arange(shape[a]) + 0.5) * dx for a in range(3)]
     gx, gy, gz = np.meshgrid(X, Y, Z, indexing="ij")
@@ -125,12 +131,13 @@ def _temp(H, T, FS, rc, metal, nx, ny, nz, TL, TS, rhoL):
                 else:
                     f = (h - hs) / (hl - hs); T[i, j, m] = TS + f * (TL - TS); FS[i, j, m] = 1.0 - f
 
-def simulate(lab, P, t_cast, t_gate, tmax=1200.0):
-    dx = P["dx"] / 1000.0; metal = lab > 0
-    k = np.where(metal, P["k_m"], P["k_s"]).astype(np.float64)
-    rc = np.where(metal, P["rho_m"] * P["cp_m"], P["rho_s"] * P["cp_s"]).astype(np.float64)
+def simulate(lab, P, t_cast, t_gate, tmax=None):
+    tmax = tmax or P.get("tmax", 1200.0)
+    dx = P["dx"] / 1000.0; metal = (lab > 0) & (lab < 5); sl = lab == 5      # 5 = insulating riser sleeve
+    k = np.where(metal, P["k_m"], np.where(sl, P.get("sleeve_k", 0.15), P["k_s"])).astype(np.float64)
+    rc = np.where(metal, P["rho_m"] * P["cp_m"], np.where(sl, P.get("sleeve_rho", 500.0) * P.get("sleeve_cp", 1000.0), P["rho_s"] * P["cp_s"])).astype(np.float64)
     rhoL = P["rho_m"] * P["latent"]
-    T = np.where(metal, t_cast, P["T_mould"]).astype(np.float64); T[lab > 1] = t_gate
+    T = np.where(metal, t_cast, P["T_mould"]).astype(np.float64); T[(lab > 1) & (lab < 5)] = t_gate
     H = np.where(metal, rc * T + rhoL, rc * T); FS = np.zeros_like(T)
     dt = 0.9 * P["rho_m"] * P["cp_m"] * dx * dx / (6 * P["k_m"])
     tc = np.full(T.shape, np.nan); tend = np.full(T.shape, np.nan); nx, ny, nz = T.shape; t = 0.0; it = 0
@@ -145,12 +152,12 @@ def simulate(lab, P, t_cast, t_gate, tmax=1200.0):
 
 # ------------------------------------------------------------------ metrics
 def unfed(tc, lab):
-    f = np.where(lab > 0, np.nan_to_num(tc, nan=0.0), 0.0)
+    f = np.where((lab > 0) & (lab < 5), np.nan_to_num(tc, nan=0.0), 0.0)
     B = reconstruction(np.where(np.isin(lab, (2, 4)), f, 0.0), f, method="dilation")
     return int(((lab == 1) & (B < f - 1e-6)).sum())
 
 def margins(tc, lab):
-    f = np.where(lab > 0, np.nan_to_num(tc, nan=0.0), 0.0)
+    f = np.where((lab > 0) & (lab < 5), np.nan_to_num(tc, nan=0.0), 0.0)
     feeder = (lab == 4) if (lab == 4).any() else (lab == 2)
     mask = np.where((lab == 3) | (lab == 2) | feeder, f, 0.0)
     B = reconstruction(np.where(feeder | (lab == 2), f, 0.0), mask, method="dilation")
@@ -179,7 +186,7 @@ def run_case(cfg, P, t_cast, t_gate, lab_cache={}):
 def figure(cfg, tc, lab, lo, cd, path):
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
     from skimage import measure
-    F = np.where(lab > 0, tc, np.nan); vmax = np.nanmax(F)
+    F = np.where((lab > 0) & (lab < 5), tc, np.nan); vmax = np.nanmax(F)
     fig, axs = plt.subplots(1, 2, figsize=(16, 7), gridspec_kw=dict(width_ratios=[1.3, 1]))
     for ax, (a, pos, ttl) in zip(axs, ((2, 0.0, "plan on parting Z=0"), (0, cd["risers"][0], f"section X={cd['risers'][0]:.1f} (riser + necks)"))):
         k = int(round(pos - lo[a] - 0.5)); Sx = np.take(F, k, axis=a); L = np.take(lab, k, axis=a); rest = [i for i in range(3) if i != a]
