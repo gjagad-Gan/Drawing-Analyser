@@ -1,0 +1,15 @@
+# Runs the app on your own server: docker compose up -d --build
+services:
+  app:
+    build: .
+    image: casting-defects
+    container_name: casting-defects
+    restart: unless-stopped        # starts again after a crash or a server reboot
+    ports:
+      - "${PORT:-8090}:8000"
+    environment:
+      PORT: 8000
+      APP_API_KEY: ${APP_API_KEY:?Set APP_API_KEY in .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
+    volumes:
+      - ./data:/data

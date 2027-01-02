@@ -18,12 +18,7 @@ export APP_API_KEY=choose-a-key ANTHROPIC_API_KEY=...
 uvicorn main:app                 # open http://localhost:8000
 ```
 
-Or with Docker, from this folder:
-
-```bash
-docker build -t casting-defects .
-docker run -p 8000:8000 -v casting-data:/data -e APP_API_KEY=... -e ANTHROPIC_API_KEY=... casting-defects
-```
+To install it on an Ubuntu server, see [INSTALL-UBUNTU.md](INSTALL-UBUNTU.md).
 
 To develop, run `uvicorn main:app --reload` in `server` and `npm run dev` in `web` (http://localhost:5173).
 Tests: `pip install -r requirements-dev.txt && python -m pytest` in `server`. They need no API key.
