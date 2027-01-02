@@ -11,10 +11,13 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
+import defect_store
 from analyzer import analyze_drawing
+from defect_routes import router as defect_router
 from excel_generator import generate_excel
 
 load_dotenv()
+defect_store.init()
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -53,6 +56,9 @@ def verify_api_key(x_api_key: str = Header(..., description="App API key")):
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
+
+
+app.include_router(defect_router, dependencies=[Depends(verify_api_key)])
 
 
 @app.get("/health", tags=["meta"])

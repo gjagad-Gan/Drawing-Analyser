@@ -3,6 +3,7 @@ analyzer.py — Sends a drawing PDF to Claude and returns structured CRS data.
 Indo Shell Cast Private Limited
 """
 
+import asyncio
 import base64
 import json
 import os
@@ -195,7 +196,9 @@ async def analyze_drawing(pdf_bytes: bytes, filename: str) -> dict[str, Any]:
     client = _get_client()
     pdf_b64 = base64.standard_b64encode(pdf_bytes).decode()
 
-    message = client.messages.create(
+    # Run in a thread so other users' requests are not blocked while Claude reads.
+    message = await asyncio.to_thread(
+        client.messages.create,
         model="claude-opus-4-5",
         max_tokens=8192,
         system=SYSTEM_PROMPT,

@@ -1,9 +1,10 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Loader2, AlertCircle, KeyRound } from "lucide-react";
 
 import ApiKeyModal from "./components/ApiKeyModal";
 import UploadZone from "./components/UploadZone";
 import ResultPanel from "./components/ResultPanel";
+import DefectsPage from "./defects/DefectsPage";
 import { previewDrawing, downloadExcel, triggerDownload } from "./api";
 import type { CRSData, AnalysisStage } from "./types";
 
@@ -29,6 +30,13 @@ export default function App() {
   const [apiKey, setApiKey] = useState<string | null>(() =>
     sessionStorage.getItem("isc_api_key")
   );
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const onChange = () => { setHash(location.hash); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  const onDefects = hash.startsWith("#/defects");
   const [stage, setStage] = useState<AnalysisStage>("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [result, setResult] = useState<{ data: CRSData; filename: string } | null>(null);
@@ -94,16 +102,31 @@ export default function App() {
 
         {/* ── Header ── */}
         <header className="bg-isc-navy shadow">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-isc-navy text-sm font-extrabold shadow">
                 ISC
               </div>
               <div>
-                <p className="text-sm font-bold text-white leading-none">Drawing Analyser</p>
-                <p className="text-xs text-blue-300">Indo Shell Cast Pvt. Ltd. — Marketing Dept.</p>
+                <p className="text-sm font-bold text-white leading-none">{onDefects ? "Casting Defects" : "Drawing Analyser"}</p>
+                <p className="text-xs text-blue-300">Indo Shell Cast Pvt. Ltd.{!onDefects && " — Marketing Dept."}</p>
               </div>
             </div>
+            <nav className="order-last flex w-full gap-1 sm:order-none sm:mr-auto sm:w-auto">
+              {[
+                { href: "#/", label: "Drawings", active: !onDefects },
+                { href: "#/defects", label: "Defects", active: onDefects },
+              ].map((l) => (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  aria-current={l.active ? "page" : undefined}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${l.active ? "bg-white/15 text-white" : "text-blue-200 hover:text-white"}`}
+                >
+                  {l.label}
+                </a>
+              ))}
+            </nav>
             <button
               onClick={() => { sessionStorage.removeItem("isc_api_key"); setApiKey(null); handleReset(); }}
               className="flex items-center gap-1.5 text-xs text-blue-300 hover:text-white transition"
@@ -115,7 +138,8 @@ export default function App() {
         </header>
 
         {/* ── Main ── */}
-        <main className="mx-auto max-w-5xl px-6 py-10">
+        <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+          {onDefects ? apiKey && <DefectsPage apiKey={apiKey} hash={hash} /> : <>
 
           {stage !== "done" && (
             <div className="mb-8 text-center">
@@ -179,6 +203,7 @@ export default function App() {
               downloading={downloading}
             />
           )}
+          </>}
         </main>
 
         <footer className="py-6 text-center text-xs text-slate-400">
