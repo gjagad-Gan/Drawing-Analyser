@@ -5,13 +5,7 @@ services:
     dockerfilePath: ./Dockerfile
     plan: starter          # upgrade to standard for production
     healthCheckPath: /health
-    disk:                  # keeps defect cases and uploaded evidence across deploys
-      name: isc-data
-      mountPath: /data
-      sizeGB: 5
     envVars:
-      - key: DATA_DIR
-        value: /data
       - key: ANTHROPIC_API_KEY
         sync: false        # set manually in Render dashboard
       - key: APP_API_KEY
