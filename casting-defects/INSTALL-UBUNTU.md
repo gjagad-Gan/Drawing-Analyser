@@ -3,6 +3,26 @@
 For Ubuntu 22.04 or 24.04. The server needs internet access: to download components during installation,
 and to reach `api.anthropic.com` whenever a plan is prepared.
 
+## Quick install
+
+Copy the package from your PC:
+
+```bash
+scp casting-defects.tar.gz USER@SERVER-IP:~
+```
+
+Then on the server:
+
+```bash
+sudo tar -xzf ~/casting-defects.tar.gz -C /opt
+sudo /opt/casting-defects/install.sh
+```
+
+It installs Docker if needed, asks for your Claude API key, starts the app, sets up a nightly backup and
+prints the address to open. To update later, copy the new package and run the same two commands.
+
+The steps below do the same by hand.
+
 ## 1. Install Docker (once)
 
 Skip this if `docker compose version` already works.
