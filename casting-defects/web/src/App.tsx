@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { KeyRound, Loader2 } from "lucide-react";
 import { defectsApi, type DefectType } from "./api";
+import Logo from "./Logo";
 import KeyPrompt from "./KeyPrompt";
 import CaseList from "./CaseList";
 import CaseView from "./CaseView";
@@ -11,25 +12,22 @@ const KEY = "casting_defects_key";
 
 export default function App() {
   const [key, setKey] = useState(() => sessionStorage.getItem(KEY));
+  if (!key) return <KeyPrompt onSave={(k) => { sessionStorage.setItem(KEY, k); setKey(k); }} />;
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 to-blue-50">
-      {!key && <KeyPrompt onSave={(k) => { sessionStorage.setItem(KEY, k); setKey(k); }} />}
-      <header className="bg-isc-navy shadow">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
-          <a href="#/" className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-sm font-extrabold text-isc-navy">ISC</span>
-            <span>
-              <span className="block text-sm font-bold leading-none text-white">Casting Defects</span>
-              <span className="text-xs text-blue-300">Indo Shell Cast Pvt. Ltd.</span>
-            </span>
+    <>
+      <header className="border-b border-neutral-300 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <a href="#/" className="flex items-center gap-4 sm:gap-5">
+            <Logo className="h-10 sm:h-12" />
+            <span className="border-l border-neutral-300 pl-4 font-display text-base font-medium leading-tight sm:pl-5 sm:text-xl">Casting Defects</span>
           </a>
-          <button onClick={() => { sessionStorage.removeItem(KEY); setKey(null); }} className="flex items-center gap-1.5 text-xs text-blue-300 transition hover:text-white">
-            <KeyRound className="h-3.5 w-3.5" />Change Key
+          <button onClick={() => { sessionStorage.removeItem(KEY); setKey(null); }} className="flex items-center gap-1.5 rounded p-1.5 text-sm text-neutral-600 hover:text-ink">
+            <KeyRound className="h-4 w-4" aria-hidden /><span className="sr-only sm:not-sr-only">Change key</span>
           </button>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">{key && <Pages accessKey={key} />}</main>
-    </div>
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8"><Pages accessKey={key} /></main>
+    </>
   );
 }
 
@@ -51,7 +49,7 @@ function Pages({ accessKey }: { accessKey: string }) {
   }, [api]);
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
-  if (!types) return <Loader2 className="mx-auto mt-16 h-6 w-6 animate-spin text-isc-blue" aria-label="Loading" />;
+  if (!types) return <Loader2 className="mx-auto mt-16 h-6 w-6 animate-spin text-brand-text" aria-label="Loading" />;
 
   const route = hash.match(/^#\/cases\/(new|\d+)$/)?.[1];
   if (route === "new") return <NewCaseForm api={api} types={types} />;

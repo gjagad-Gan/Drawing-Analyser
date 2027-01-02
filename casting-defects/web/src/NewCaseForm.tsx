@@ -46,9 +46,9 @@ export default function NewCaseForm({ api, types }: { api: DefectsApi; types: De
   }
 
   return (
-    <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(false); }} className="mx-auto max-w-3xl space-y-5">
-      <a href="#/" className="inline-flex items-center gap-1 text-sm text-isc-blue hover:underline"><ArrowLeft className="h-4 w-4" />All defects</a>
-      <h2 className="text-2xl font-bold text-isc-navy">Report a defect</h2>
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); save(false); }} className="max-w-3xl space-y-5">
+      <a href="#/" className="inline-flex items-center gap-1 text-sm text-brand-text hover:underline"><ArrowLeft className="h-4 w-4" />All cases</a>
+      <h2 className="text-3xl text-ink">Report a defect</h2>
 
       <Card title="Part">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -67,7 +67,7 @@ export default function NewCaseForm({ api, types }: { api: DefectsApi; types: De
         </div>
       </Card>
 
-      <Card title="Rejection" aside={pct && <span className="text-sm text-slate-600">Rejection now: <b className="text-isc-navy">{pct}%</b></span>}>
+      <Card title="Rejection" aside={pct && <span className="text-sm text-neutral-600">Rejection now: <b className="text-ink">{pct}%</b></span>}>
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Quantity inspected"><input required type="number" min={1} step={1} value={inspected} onChange={(e) => setInspected(e.target.value)} className={inputCls} /></Field>
@@ -102,7 +102,7 @@ export default function NewCaseForm({ api, types }: { api: DefectsApi; types: De
 
       {error && <ErrorNote>{error}</ErrorNote>}
       {duplicate && (
-        <div role="alert" className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900">
+        <div role="alert" className="rounded border border-brand bg-brand-tint p-4 text-sm text-ink">
           <p className="font-semibold">{duplicate.message}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <a href={`#/cases/${duplicate.caseId}`} className={primaryBtn}>Open {duplicate.actionNo}</a>

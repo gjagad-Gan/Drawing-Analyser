@@ -16,23 +16,23 @@ export default function ActionCard({ action: a, readOnly, onSave }: {
   const dirty = JSON.stringify(v) !== JSON.stringify(saved);
 
   return (
-    <div className={`rounded-lg border p-4 ${a.status === "done" ? "border-green-300 bg-green-50/50" : "border-slate-200"}`}>
-      <p className={`font-medium text-slate-900 ${a.status === "dropped" ? "line-through" : ""}`}>{a.title}</p>
-      <p className="mt-0.5 text-xs text-slate-500">
-        {[TYPE[a.type], a.department, a.source === "user" && "added by your team"].filter(Boolean).join(" · ")}
+    <div className={`rounded border p-4 ${a.status === "done" ? "border-green-600 bg-green-50/40" : "border-neutral-200"}`}>
+      <p className={`font-medium text-neutral-900 ${a.status === "dropped" ? "line-through" : ""}`}>{a.title}</p>
+      <p className="mt-0.5 text-xs text-neutral-500">
+        {[TYPE[a.type], a.department, a.source === "user" && "added by your team"].filter(Boolean).join(", ")}
       </p>
-      <div className="mt-2 space-y-1.5 text-sm leading-relaxed text-slate-700">
+      <div className="mt-2 space-y-1.5 text-sm leading-relaxed text-neutral-700">
         {a.details && <p className="whitespace-pre-wrap">{a.details}</p>}
         {a.reason && <p><span className="font-medium">Why:</span> {a.reason}</p>}
         {a.verification && <p><span className="font-medium">Check:</span> {a.verification}</p>}
       </div>
       {readOnly ? (
-        <p className="mt-3 text-sm text-slate-600">
-          <b>{STATUS[a.status]}</b>{[a.owner, a.due_date && `due ${a.due_date}`, a.remarks].filter(Boolean).map((t) => ` · ${t}`).join("")}
+        <p className="mt-3 text-sm text-neutral-600">
+          <b>{STATUS[a.status]}</b>{[a.owner, a.due_date && `due ${a.due_date}`, a.remarks].filter(Boolean).map((t) => `, ${t}`).join("")}
         </p>
       ) : (
         <form
-          className="mt-3 grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-3"
+          className="mt-3 grid gap-3 border-t border-neutral-200 pt-3 sm:grid-cols-3"
           onSubmit={async (e) => {
             e.preventDefault();
             setSaving(true);

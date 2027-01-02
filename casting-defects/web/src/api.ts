@@ -115,7 +115,7 @@ async function request(key: string, method: string, path: string, body?: unknown
   if (res.ok) return res;
 
   const detail = (await res.json().catch(() => null))?.detail;
-  if (res.status === 401) throw new Error("The access key was not accepted. Use Change Key at the top to enter it again.");
+  if (res.status === 401) throw new Error("The access key was not accepted. Use Change key at the top to enter it again.");
   if (detail?.case_id) throw new DuplicateError(detail.message, detail.case_id, detail.action_no);
   if (Array.isArray(detail)) {
     throw new Error(detail.map((d) => String(d.msg).replace(/^Value error, /, "")).join(". "));
